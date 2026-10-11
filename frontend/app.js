@@ -5,28 +5,180 @@ let currentLanguage = "English";
 let currentInboxData = [];
 let activeInboxFilter = "ALL";
 let userName = "User";
+let lastBriefData = null;
+
+function getCurrentDict() {
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+    return (typeof TRANSLATIONS !== "undefined" && TRANSLATIONS[code]) ? TRANSLATIONS[code] : ((typeof TRANSLATIONS !== "undefined" && TRANSLATIONS["en"]) || {});
+}
+
+function formatLocalizedDate(dateStr, dict) {
+    if (!dateStr) return "";
+    let localized = String(dateStr);
+    if (dict.date_today) {
+        localized = localized.replace(/\bToday\b/gi, dict.date_today);
+    }
+    if (dict.date_yesterday) {
+        localized = localized.replace(/\bYesterday\b/gi, dict.date_yesterday);
+    }
+    if (dict.date_days_ago) {
+        localized = localized.replace(/\bDays Ago\b/gi, dict.date_days_ago);
+        localized = localized.replace(/\bDay Ago\b/gi, dict.date_days_ago);
+    }
+    if (typeof localizeDigits === "function") {
+        const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+        localized = localizeDigits(localized, code);
+    }
+    return localized;
+}
+
+function getLocalizedBadge(decision, dict) {
+    if (!decision) return "";
+    const decUpper = String(decision).toUpperCase();
+    if (decUpper.includes("BLOCK")) return dict.badge_block || "BLOCK";
+    if (decUpper.includes("ASK")) return dict.badge_ask_user || "ASK USER";
+    if (decUpper.includes("ALLOW")) return dict.badge_allow || "ALLOW";
+    return decision;
+}
+
+function renderSeniorBanner() {
+    const banner = document.getElementById("senior-banner-container");
+    if (!banner) return;
+    if (!isSeniorMode) {
+        banner.style.display = "none";
+        return;
+    }
+    const dict = getCurrentDict();
+    banner.style.display = "block";
+    banner.innerHTML = `
+        <div class="senior-alert-banner">
+            ${dict.senior_banner_title || "🔴 SENIOR CITIZEN SAFETY MODE ACTIVE"}<br>
+            <span style="font-size: 13px; font-weight: normal; color: var(--text-primary);">
+                ${dict.senior_banner_desc || "All financial requests, OTPs, and unknown links are automatically BLOCKED. Show any suspicious message to a family member."}
+            </span>
+        </div>
+    `;
+}
 
 document.addEventListener("DOMContentLoaded", () => {
     initUserProfile();
     initNavigation();
     initThemeAndSidebar();
+    initSignatureFluidBorder();
     loadDailyBrief();
+    loadDashboardSummary();
     loadInboxData();
+    checkGmailStatus();
+    loadLinkHistory();
+    loadDownloadHistory();
+    loadDeviceMessages();
+    checkMobileOnboarding();
 
     const savedLang = localStorage.getItem("veristasos_language") || "English";
     changeLanguage(savedLang);
+    updateGeminiStatusBadge();
 
     window.addEventListener("click", (e) => {
         const emailModal = document.getElementById("email-modal");
         const onboardingModal = document.getElementById("onboarding-modal");
+        const historyModal = document.getElementById("chat-history-modal");
+        const gmailModal = document.getElementById("modal-gmail-connect");
+        const mobileSetupModal = document.getElementById("modal-mobile-setup");
         if (e.target === emailModal) {
             closeEmailModal();
         }
         if (e.target === onboardingModal) {
             closeOnboardingModal();
         }
+        if (e.target === historyModal) {
+            closeChatHistoryModal();
+        }
+        if (e.target === gmailModal) {
+            closeGmailModal();
+        }
+        if (e.target === mobileSetupModal) {
+            closeMobileSetupModal();
+        }
+    });
+
+    window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+            closeChatHistoryModal();
+            closeEmailModal();
+            closeGmailModal();
+            closeMobileSetupModal();
+        }
     });
 });
+
+// SYSTEM 1 + SYSTEM 2 HYBRID STATUS BADGE UPDATER
+let cachedGeminiStatusData = {
+    gemini_ai: { configured: true, model: "gemini-2.5-flash" },
+    system1_laya: { available: true, device: "mps" }
+};
+
+function renderGeminiStatusBadge() {
+    const badge = document.getElementById("gemini-status-badge");
+    const text = document.getElementById("gemini-badge-text");
+    if (!badge || !text) return;
+
+    const data = cachedGeminiStatusData || {};
+    const g = data.gemini_ai || {};
+    const l = data.system1_laya || {};
+
+    const layaReady = l && l.available;
+    const geminiReady = g && g.configured;
+
+    const dict = getCurrentDict();
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+
+    let statusText = "";
+    let tooltip = "";
+
+    if (layaReady && geminiReady) {
+        badge.style.borderColor = "var(--accent-cyan)";
+        badge.style.color = "var(--accent-cyan)";
+        badge.style.background = "rgba(0, 240, 255, 0.12)";
+        const dev = (l.device || "mps").toUpperCase();
+        const tmpl = dict.gemini_badge_active || "⚡ Laya ({dev}) + 🧠 Gemini 3-Flash";
+        statusText = tmpl.replace("{dev}", dev);
+        tooltip = "System 1 (Laya 30ms Reflex Gate) + System 2 (Gemini Dual-Key Reasoning) ACTIVE. Click to refresh.";
+    } else if (geminiReady) {
+        badge.style.borderColor = "var(--accent-cyan)";
+        badge.style.color = "var(--accent-cyan)";
+        badge.style.background = "rgba(0, 240, 255, 0.08)";
+        statusText = dict.gemini_badge_gate || "⚡ Laya Gate + 🧠 Gemini";
+        tooltip = "System 1 heuristic reflex gate + System 2 Gemini dual-key reasoning active. Click to refresh.";
+    } else {
+        badge.style.borderColor = "rgba(255, 255, 255, 0.15)";
+        badge.style.color = "var(--text-muted)";
+        badge.style.background = "transparent";
+        statusText = dict.gemini_badge_unconfigured || "⚡ Laya Gate + Gemini: Set Keys";
+        tooltip = "Add GEMINI_API_KEY_PRIMARY & SECONDARY in .env. Click to refresh.";
+    }
+
+    if (typeof localizeAcronyms === "function") {
+        statusText = localizeAcronyms(statusText, code);
+    }
+    if (typeof localizeDigits === "function") {
+        statusText = localizeDigits(statusText, code);
+    }
+
+    text.innerText = statusText;
+    badge.title = tooltip;
+}
+
+async function updateGeminiStatusBadge() {
+    try {
+        const res = await fetch("/api/status");
+        if (res.ok) {
+            cachedGeminiStatusData = await res.json();
+        }
+    } catch (err) {
+        console.warn("Hybrid status check failed:", err);
+    }
+    renderGeminiStatusBadge();
+}
 
 // ONBOARDING & USER PROFILE MANAGEMENT
 function initUserProfile() {
@@ -49,7 +201,7 @@ function submitOnboardingName() {
 
     userName = input.value.trim();
     localStorage.setItem("veristasos_user_name", userName);
-    
+
     closeOnboardingModal();
     showToast(`Welcome, ${userName}! Your AI Saathi is ready.`);
 }
@@ -80,13 +232,16 @@ function saveProfileNameChanges() {
 }
 
 function updateUserNameUI(name) {
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+    const locName = (typeof getLocalizedUserName === "function") ? getLocalizedUserName(name, code) : name;
     const displayNameEl = document.getElementById("user-display-name");
-    const topbarTitleEl = document.getElementById("current-view-title");
     const profileInputEl = document.getElementById("profile-name-input");
 
-    if (displayNameEl) displayNameEl.innerText = name;
-    if (profileInputEl) profileInputEl.value = name;
-    if (topbarTitleEl) topbarTitleEl.innerText = `Good afternoon 👋`;
+    if (displayNameEl) displayNameEl.innerText = locName;
+    if (profileInputEl) profileInputEl.value = locName;
+    if (typeof applyI18n === "function") {
+        applyI18n(currentLanguage);
+    }
 }
 
 // NAVIGATION TAB SWITCHING
@@ -105,29 +260,18 @@ function initNavigation() {
         toggleSeniorBtn.addEventListener("click", () => {
             isSeniorMode = !isSeniorMode;
             const textEl = document.getElementById("senior-mode-text");
-            const banner = document.getElementById("senior-banner-container");
+            const dict = getCurrentDict();
 
             if (isSeniorMode) {
                 toggleSeniorBtn.classList.add("active");
-                if (textEl) textEl.innerText = "Senior Mode: ON 👴";
-                if (banner) {
-                    banner.style.display = "block";
-                    banner.innerHTML = `
-                        <div class="senior-alert-banner">
-                            🔴 SENIOR CITIZEN SAFETY MODE ACTIVE<br>
-                            <span style="font-size: 13px; font-weight: normal; color: var(--text-primary);">
-                                Sabhi financial requests, OTPs, aur unknown links ko automatic BLOCK kiya jayega. 
-                                Kisi bhi suspicious message par family member ko dikhayein.
-                            </span>
-                        </div>
-                    `;
-                }
-                showToast("👴 Senior Citizen Mode Enabled");
+                if (textEl) textEl.innerText = dict.senior_mode_on || "Senior Mode: ON 👴";
+                renderSeniorBanner();
+                showToast(dict.senior_mode_enabled_toast || "👴 Senior Citizen Mode Enabled");
             } else {
                 toggleSeniorBtn.classList.remove("active");
-                if (textEl) textEl.innerText = "Senior Mode: OFF";
-                if (banner) banner.style.display = "none";
-                showToast("Senior Mode Disabled");
+                if (textEl) textEl.innerText = dict.senior_mode_off || "Senior Mode: OFF";
+                renderSeniorBanner();
+                showToast(dict.senior_mode_disabled_toast || "Senior Mode Disabled");
             }
             loadDailyBrief();
         });
@@ -147,34 +291,176 @@ function switchView(targetId) {
     document.querySelectorAll(".workspace-view").forEach(v => v.classList.remove("active"));
     const targetView = document.getElementById(targetId);
     if (targetView) targetView.classList.add("active");
-    
+
     const activeNav = document.querySelector(`.nav-item[data-target="${targetId}"]`);
     const titleEl = document.getElementById("current-view-title");
-    if (titleEl && activeNav) {
-        const textSpan = activeNav.querySelector(".nav-text") || activeNav.querySelector("span:last-child");
-        if (textSpan) titleEl.innerText = textSpan.innerText;
+    if (titleEl) {
+        if (targetId === "view-home") {
+            const dict = (typeof TRANSLATIONS !== "undefined" && typeof getLanguageCode === "function" && TRANSLATIONS[getLanguageCode(currentLanguage)]) || {};
+            titleEl.innerText = dict.good_afternoon || "Good afternoon 👋";
+        } else if (activeNav) {
+            const textSpan = activeNav.querySelector(".nav-text") || activeNav.querySelector("span:last-child");
+            if (textSpan) titleEl.innerText = textSpan.innerText;
+        }
     }
 }
 
-// THEME & SIDEBAR COLLAPSE
+// THEME & CURSOR-SENSITIVE SIDEBAR
 function initThemeAndSidebar() {
     const savedTheme = localStorage.getItem("veristasos_theme") || "dark";
     document.documentElement.setAttribute("data-theme", savedTheme);
     updateThemeUI(savedTheme);
 
-    const toggleSidebarBtn = document.getElementById("toggle-sidebar");
     const sidebar = document.getElementById("sidebar-container");
-    if (toggleSidebarBtn && sidebar) {
-        toggleSidebarBtn.addEventListener("click", () => {
-            sidebar.classList.toggle("collapsed");
-            const isCollapsed = sidebar.classList.contains("collapsed");
-            localStorage.setItem("veristasos_sidebar_collapsed", isCollapsed ? "true" : "false");
+    if (sidebar) {
+        let collapseTimer = null;
+
+        // Cursor-sensitive left-corner auto-opener:
+        // Automatically smoothly expands when cursor touches the left edge/corner of viewport
+        document.addEventListener("mousemove", (e) => {
+            if (e.clientX <= 25) {
+                if (collapseTimer) clearTimeout(collapseTimer);
+                sidebar.classList.add("hover-expanded");
+            } else if (e.clientX > 270) {
+                if (!sidebar.matches(":hover")) {
+                    if (collapseTimer) clearTimeout(collapseTimer);
+                    collapseTimer = setTimeout(() => {
+                        sidebar.classList.remove("hover-expanded");
+                    }, 140);
+                }
+            }
         });
 
-        if (localStorage.getItem("veristasos_sidebar_collapsed") === "true") {
-            sidebar.classList.add("collapsed");
-        }
+        sidebar.addEventListener("mouseenter", () => {
+            if (collapseTimer) clearTimeout(collapseTimer);
+            sidebar.classList.add("hover-expanded");
+        });
+
+        sidebar.addEventListener("mouseleave", () => {
+            if (collapseTimer) clearTimeout(collapseTimer);
+            collapseTimer = setTimeout(() => {
+                sidebar.classList.remove("hover-expanded");
+            }, 180);
+        });
     }
+}
+
+// SIGNATURE FLUID BORDER ENGINE (Connects Topbar -> Sidebar -> Sweeps to Bottom-Left Corner)
+function initSignatureFluidBorder() {
+    const sidebar = document.getElementById("sidebar-container");
+    const svg = document.getElementById("signature-fluid-border");
+    const path = document.getElementById("fluid-border-path");
+    const glow = document.getElementById("fluid-border-glow");
+    if (!sidebar || !svg || !path || !glow) return;
+
+    let currentY = null;
+    let targetY = null;
+    let currentBulge = 0;
+    let targetBulge = 0;
+
+    function getActiveOrHoveredTarget() {
+        const hovered = sidebar.querySelector(".nav-item:hover");
+        if (hovered) return hovered;
+        if (sidebar.matches(":hover") || sidebar.classList.contains("hover-expanded")) {
+            return sidebar.querySelector(".nav-item.active");
+        }
+        return null;
+    }
+
+    function renderLine() {
+        const h = window.innerHeight;
+        const w = window.innerWidth;
+        svg.setAttribute("width", w);
+        svg.setAttribute("height", h);
+
+        const sRect = sidebar.getBoundingClientRect();
+        const sidebarRight = sRect.right;
+        const topbarH = 60;
+        const r_corner = 28;
+
+        const targetEl = getActiveOrHoveredTarget();
+        if (targetEl) {
+            const rect = targetEl.getBoundingClientRect();
+            targetY = rect.top + rect.height / 2;
+            targetBulge = 22; // Organic bulge around hovered button
+            if (currentY === null) currentY = targetY;
+        } else {
+            targetBulge = 0;
+        }
+
+        if (currentY !== null && targetY !== null) {
+            currentY += (targetY - currentY) * 0.16;
+        }
+        currentBulge += (targetBulge - currentBulge) * 0.16;
+
+        // Measure where the nav items end
+        const navItems = sidebar.querySelectorAll(".nav-item");
+        let lastItemBottom = 520;
+        if (navItems.length > 0) {
+            const lastRect = navItems[navItems.length - 1].getBoundingClientRect();
+            lastItemBottom = lastRect.bottom + 12;
+        }
+
+        const y_start = topbarH + r_corner;
+        const y_end = Math.max(y_start + 40, Math.min(lastItemBottom, h - 130));
+        const swoop_end_y = h - 35; // Lands right above the evaluation demo footer
+        const swoop_end_x = 0;      // Reaches bottom-left corner (x=0)
+
+        let d = "";
+
+        // 1. Top horizontal segment along topbar boundary
+        d += `M ${sidebarRight + 140},${topbarH} `;
+        d += `L ${sidebarRight + r_corner},${topbarH} `;
+
+        // 2. Rounded corner transitioning from topbar into vertical sidebar edge
+        d += `A ${r_corner} ${r_corner} 0 0 1 ${sidebarRight},${y_start} `;
+
+        // 3. Vertical spine with dynamic circular bulge when hovered
+        if (currentBulge > 0.3 && currentY !== null && currentY >= y_start && currentY <= y_end) {
+            const safeBulge = Math.max(currentBulge, 0.5);
+            const apexX = sidebarRight + currentBulge;
+            const y1 = Math.max(10, currentY - y_start);
+            const y2 = Math.max(10, y_end - currentY);
+            const R1 = (y1 * y1 + safeBulge * safeBulge) / (2 * safeBulge);
+            const R2 = (y2 * y2 + safeBulge * safeBulge) / (2 * safeBulge);
+
+            d += `A ${R1.toFixed(1)} ${R1.toFixed(1)} 0 0 1 ${apexX.toFixed(1)},${currentY.toFixed(1)} `;
+            d += `A ${R2.toFixed(1)} ${R2.toFixed(1)} 0 0 1 ${sidebarRight},${y_end} `;
+        } else {
+            d += `L ${sidebarRight},${y_end} `;
+        }
+
+        // 4. Smooth sweeping S-curve down to bottom-left corner
+        const deltaY = swoop_end_y - y_end;
+        const cp1Y = y_end + deltaY * 0.45;
+        const cp2Y = swoop_end_y - deltaY * 0.20;
+        const cp2X = sidebarRight * 0.15;
+        d += `C ${sidebarRight},${cp1Y.toFixed(1)} ${cp2X.toFixed(1)},${cp2Y.toFixed(1)} ${swoop_end_x},${swoop_end_y} `;
+
+        path.setAttribute("d", d);
+        glow.setAttribute("d", d);
+
+        if (targetBulge > 0) {
+            path.style.stroke = "rgba(0, 240, 255, 0.75)";
+            glow.style.opacity = Math.min(1, 0.65 + (currentBulge / 22) * 0.35).toFixed(2);
+        } else {
+            path.style.stroke = "rgba(0, 240, 255, 0.45)";
+            glow.style.opacity = "0.55";
+            if (targetBulge === 0 && Math.abs(currentBulge) < 0.1) {
+                currentY = null;
+            }
+        }
+
+        requestAnimationFrame(renderLine);
+    }
+
+    renderLine();
+    window.addEventListener("resize", () => {
+        const h = window.innerHeight;
+        const w = window.innerWidth;
+        svg.setAttribute("width", w);
+        svg.setAttribute("height", h);
+    });
 }
 
 function toggleTheme() {
@@ -189,8 +475,9 @@ function toggleTheme() {
 function updateThemeUI(theme) {
     const iconEl = document.getElementById("theme-icon");
     const textEl = document.getElementById("theme-text");
+    const dict = getCurrentDict();
     if (iconEl) iconEl.innerText = theme === "dark" ? "🌙" : "☀️";
-    if (textEl) textEl.innerText = theme === "dark" ? "Dark" : "Light";
+    if (textEl) textEl.innerText = theme === "dark" ? (dict.theme_dark || "Dark") : (dict.theme_light || "Light");
 }
 
 function changeLanguage(lang) {
@@ -200,7 +487,48 @@ function changeLanguage(lang) {
     if (typeof applyI18n === "function") {
         applyI18n(lang);
     }
-    const dict = (typeof TRANSLATIONS !== "undefined" && typeof getLanguageCode === "function" && TRANSLATIONS[getLanguageCode(lang)]) || {};
+    const dict = getCurrentDict();
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+
+    const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
+    updateThemeUI(curTheme);
+
+    const seniorTextEl = document.getElementById("senior-mode-text");
+    if (seniorTextEl) {
+        seniorTextEl.innerText = isSeniorMode ? (dict.senior_mode_on || "Senior Mode: ON 👴") : (dict.senior_mode_off || "Senior Mode: OFF");
+    }
+
+    renderSeniorBanner();
+    renderGeminiStatusBadge();
+
+    if (currentInboxData && currentInboxData.length) {
+        renderInboxCards(filterInboxItems(currentInboxData, activeInboxFilter));
+    }
+
+    if (lastBriefData) {
+        renderHomeCardLists(lastBriefData.red_actions, lastBriefData.yellow_reviews);
+        const redEl = document.getElementById("stat-red-count");
+        const yellowEl = document.getElementById("stat-yellow-count");
+        const greenEl = document.getElementById("stat-green-count");
+        if (redEl) redEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(redEl.getAttribute("data-raw-num") || "0", code) : (redEl.getAttribute("data-raw-num") || "0");
+        if (yellowEl) yellowEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(yellowEl.getAttribute("data-raw-num") || "0", code) : (yellowEl.getAttribute("data-raw-num") || "0");
+        if (greenEl) greenEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(greenEl.getAttribute("data-raw-num") || "0", code) : (greenEl.getAttribute("data-raw-num") || "0");
+    }
+
+    const activeNav = document.querySelector(".nav-item.active");
+    if (activeNav) {
+        const targetId = activeNav.getAttribute("data-target");
+        const titleEl = document.getElementById("current-view-title");
+        if (titleEl) {
+            if (targetId === "view-home") {
+                titleEl.innerText = dict.good_afternoon || "Good afternoon 👋";
+            } else {
+                const textSpan = activeNav.querySelector(".nav-text") || activeNav.querySelector("span:last-child");
+                if (textSpan) titleEl.innerText = textSpan.innerText;
+            }
+        }
+    }
+
     const prefix = dict.toast_lang_set || "Language set to";
     showToast(`${prefix} ${lang}`);
 }
@@ -211,16 +539,31 @@ async function loadDailyBrief() {
         const mode = isSeniorMode ? "Senior" : "Adult";
         const res = await fetch(`/api/saathi/brief?user_mode=${mode}`);
         const data = await res.json();
-        
+
         if (data.status === "success" && data.brief) {
             const brief = data.brief;
+            lastBriefData = brief;
             const redEl = document.getElementById("stat-red-count");
             const yellowEl = document.getElementById("stat-yellow-count");
             const greenEl = document.getElementById("stat-green-count");
 
-            if (redEl) redEl.innerText = brief.actions_needed_count || 0;
-            if (yellowEl) yellowEl.innerText = brief.reviews_needed_count || 0;
-            if (greenEl) greenEl.innerText = brief.handled_count || 0;
+            const redVal = String(brief.actions_needed_count || 0);
+            const yellowVal = String(brief.reviews_needed_count || 0);
+            const greenVal = String(brief.handled_count || 0);
+            const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
+
+            if (redEl) {
+                redEl.setAttribute("data-raw-num", redVal);
+                redEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(redVal, code) : redVal;
+            }
+            if (yellowEl) {
+                yellowEl.setAttribute("data-raw-num", yellowVal);
+                yellowEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(yellowVal, code) : yellowVal;
+            }
+            if (greenEl) {
+                greenEl.setAttribute("data-raw-num", greenVal);
+                greenEl.innerText = (typeof localizeDigits === "function") ? localizeDigits(greenVal, code) : greenVal;
+            }
 
             renderHomeCardLists(brief.red_actions, brief.yellow_reviews);
         }
@@ -232,39 +575,258 @@ async function loadDailyBrief() {
 function renderHomeCardLists(redList, yellowList) {
     const redContainer = document.getElementById("home-red-list");
     const yellowContainer = document.getElementById("home-yellow-list");
+    const dict = getCurrentDict();
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
 
     if (redContainer) {
         if (!redList || redList.length === 0) {
-            redContainer.innerHTML = `<div style="color: var(--text-muted); font-size: 13px;">No critical threats blocked today.</div>`;
+            redContainer.innerHTML = `<div style="color: var(--text-muted); font-size: 13px;" data-i18n="no_threats_blocked">${dict.no_threats_blocked || "No critical threats blocked today."}</div>`;
         } else {
-            redContainer.innerHTML = redList.map(item => `
+            redContainer.innerHTML = redList.map(item => {
+                const title = (typeof translateDynamicText === "function") ? translateDynamicText(item.title, code) : item.title;
+                const sender = (typeof translateDynamicText === "function") ? translateDynamicText(item.sender, code) : item.sender;
+                const reason = (typeof translateDynamicText === "function") ? translateDynamicText(item.reason, code) : (item.reason || '');
+                return `
                 <div class="inbox-card risk-high" onclick="switchView('view-mail-shield')">
                     <div>
-                        <div style="font-weight: 700;">${escapeHtml(item.title)}</div>
-                        <div style="font-size: 12px; color: var(--text-secondary);">From: ${escapeHtml(item.sender)}</div>
-                        <div style="font-size: 12px; color: var(--accent-rose); margin-top: 4px;">Reason: ${escapeHtml(item.reason || '')}</div>
+                        <div style="font-weight: 700;">${escapeHtml(title)}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">${dict.lbl_from || "From:"} ${escapeHtml(sender)}</div>
+                        <div style="font-size: 12px; color: var(--accent-rose); margin-top: 4px;">${dict.lbl_reason || "Reason:"} ${escapeHtml(reason)}</div>
                     </div>
-                    <span class="badge critical">BLOCKED</span>
+                    <span class="badge critical">${dict.badge_block || "BLOCKED"}</span>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
     }
 
     if (yellowContainer) {
         if (!yellowList || yellowList.length === 0) {
-            yellowContainer.innerHTML = `<div style="color: var(--text-muted); font-size: 13px;">No pending reviews.</div>`;
+            yellowContainer.innerHTML = `<div style="color: var(--text-muted); font-size: 13px;" data-i18n="no_pending_reviews">${dict.no_pending_reviews || "No pending reviews."}</div>`;
         } else {
-            yellowContainer.innerHTML = yellowList.map(item => `
+            yellowContainer.innerHTML = yellowList.map(item => {
+                const title = (typeof translateDynamicText === "function") ? translateDynamicText(item.title, code) : item.title;
+                const sender = (typeof translateDynamicText === "function") ? translateDynamicText(item.sender, code) : item.sender;
+                const reason = (typeof translateDynamicText === "function") ? translateDynamicText(item.reason, code) : (item.reason || '');
+                return `
                 <div class="inbox-card risk-caution" onclick="switchView('view-mail-shield')">
                     <div>
-                        <div style="font-weight: 700;">${escapeHtml(item.title)}</div>
-                        <div style="font-size: 12px; color: var(--text-secondary);">From: ${escapeHtml(item.sender)}</div>
+                        <div style="font-weight: 700;">${escapeHtml(title)}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary);">${dict.lbl_from || "From:"} ${escapeHtml(sender)}</div>
+                        ${reason ? `<div style="font-size: 12px; color: var(--accent-amber); margin-top: 4px;">${dict.lbl_reason || "Reason:"} ${escapeHtml(reason)}</div>` : ''}
                     </div>
-                    <span class="badge caution">ASK USER</span>
+                    <span class="badge caution">${dict.badge_ask_user || "ASK USER"}</span>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         }
     }
+}
+
+// ============================================================
+// MOBILE SECURITY DASHBOARD & TELEMETRY
+// ============================================================
+async function loadDashboardSummary() {
+    try {
+        const res = await fetch("/api/device/dashboard_summary");
+        const data = await res.json();
+        if (data.status !== "success") return;
+
+        // 1. Safety Score
+        const scoreBox = document.querySelector(".safety-score-num");
+        if (scoreBox && data.stats) {
+            const score = data.stats.protection_score || 87;
+            scoreBox.setAttribute("data-raw-num", `${score} / 100`);
+            scoreBox.innerText = `${score} / 100`;
+            if (score >= 80) scoreBox.style.color = "var(--accent-green)";
+            else if (score >= 50) scoreBox.style.color = "var(--accent-amber)";
+            else scoreBox.style.color = "var(--accent-rose)";
+        }
+
+        // 2. 4 Stat Cards
+        const msgStat = document.getElementById("stat-home-messages");
+        const msgThreats = document.getElementById("stat-home-msg-threats");
+        const msgSafe = document.getElementById("stat-home-msg-safe");
+        if (msgStat && data.stats?.messages) {
+            msgStat.innerText = `${data.stats.messages.total} Total`;
+            if (msgThreats) msgThreats.innerText = `${data.stats.messages.insecure} Threats`;
+            if (msgSafe) msgSafe.innerText = `${data.stats.messages.secure} Safe`;
+        }
+
+        const linkStat = document.getElementById("stat-home-links");
+        const linksRed = document.getElementById("stat-home-links-red");
+        const linksYellow = document.getElementById("stat-home-links-yellow");
+        const linksGreen = document.getElementById("stat-home-links-green");
+        if (linkStat && data.stats?.links) {
+            linkStat.innerText = `${data.stats.links.total} Audited`;
+            if (linksRed) linksRed.innerText = `${data.stats.links.red} Red`;
+            if (linksYellow) linksYellow.innerText = `${data.stats.links.yellow} Yellow`;
+            if (linksGreen) linksGreen.innerText = `${data.stats.links.green} Green`;
+        }
+
+        const dlStat = document.getElementById("stat-home-downloads");
+        const dlBlocked = document.getElementById("stat-home-dl-blocked");
+        const dlFree = document.getElementById("stat-home-dl-free");
+        if (dlStat && data.stats?.downloads) {
+            dlStat.innerText = `${data.stats.downloads.total} Inspected`;
+            if (dlBlocked) dlBlocked.innerText = `${data.stats.downloads.blocked} Blocked`;
+            if (dlFree) dlFree.innerText = `${data.stats.downloads.free_to_download} Allowed`;
+        }
+
+        const gmailVal = document.getElementById("stat-home-gmail-val");
+        const gmailSub = document.getElementById("stat-home-gmail-status");
+        if (gmailVal && data.gmail_status) {
+            if (data.gmail_status.is_connected) {
+                gmailVal.innerText = "Protected";
+                if (gmailSub) {
+                    gmailSub.innerText = `🟢 ${data.gmail_status.connected_email}`;
+                    gmailSub.style.color = "var(--accent-green)";
+                }
+            } else {
+                gmailVal.innerText = "Mail Shield";
+                if (gmailSub) {
+                    gmailSub.innerText = "Ready to Connect";
+                    gmailSub.style.color = "var(--accent-cyan)";
+                }
+            }
+        }
+
+        // 3. Render Live Activity Feeds
+        renderHomeMessagesFeed(data.recent_messages || []);
+        renderHomeLinksFeed(data.recent_links || []);
+        renderHomeDownloadsFeed(data.recent_downloads || []);
+
+    } catch (err) {
+        console.warn("Failed to load dashboard summary:", err);
+    }
+}
+
+function renderHomeMessagesFeed(messages) {
+    const container = document.getElementById("home-live-messages-feed");
+    if (!container) return;
+    if (!messages || messages.length === 0) {
+        container.innerHTML = `<div style="color: var(--text-muted); font-size: 13px; padding: 12px; text-align: center;">No mobile messages scanned yet.</div>`;
+        return;
+    }
+    container.innerHTML = messages.slice(0, 4).map(msg => {
+        const isThreat = msg.security_status === "INSECURE";
+        const badgeColor = isThreat ? "var(--accent-rose)" : "var(--accent-green)";
+        const badgeBg = isThreat ? "rgba(239, 68, 68, 0.15)" : "rgba(16, 185, 129, 0.15)";
+        const badgeText = isThreat ? "🚨 BLOCKED FRAUD" : "🟢 VERIFIED SAFE";
+        const borderStyle = isThreat ? "1px solid rgba(239, 68, 68, 0.35)" : "1px solid var(--border-color)";
+        return `
+            <div style="background: var(--bg-subtle); border: ${borderStyle}; border-radius: var(--radius-md); padding: 12px; cursor: pointer; transition: transform 0.15s ease;"
+                 onclick="switchView('view-device-messages')">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <div style="font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                        <span>${isThreat ? '⚠️' : '📱'}</span>
+                        <span style="color: var(--text-primary);">${escapeHtml(msg.sender || 'SMS')}</span>
+                        <span style="font-size: 10.5px; background: var(--bg-card); padding: 2px 6px; border-radius: 4px; color: var(--text-muted);">${escapeHtml(msg.app || 'SMS')}</span>
+                    </div>
+                    <span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                        ${badgeText}
+                    </span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; line-height: 1.4;">
+                    ${escapeHtml(msg.body ? (msg.body.length > 110 ? msg.body.substring(0, 110) + '...' : msg.body) : '')}
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px;">
+                    <span style="color: ${isThreat ? 'var(--accent-rose)' : 'var(--accent-cyan)'}; font-weight: 600;">
+                        ${escapeHtml(msg.threat_category || 'General SMS')}
+                    </span>
+                    <span style="color: var(--text-muted);">${formatHistoryTimestamp(msg.timestamp)}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderHomeLinksFeed(links) {
+    const container = document.getElementById("home-live-links-feed");
+    if (!container) return;
+    if (!links || links.length === 0) {
+        container.innerHTML = `<div style="color: var(--text-muted); font-size: 13px; padding: 12px; text-align: center;">No links audited yet.</div>`;
+        return;
+    }
+    container.innerHTML = links.slice(0, 4).map(link => {
+        const risk = (link.risk_level || 'GREEN').toUpperCase();
+        let badgeColor = "var(--accent-green)";
+        let badgeBg = "rgba(16, 185, 129, 0.15)";
+        if (risk === "RED") {
+            badgeColor = "var(--accent-rose)";
+            badgeBg = "rgba(239, 68, 68, 0.15)";
+        } else if (risk === "YELLOW") {
+            badgeColor = "var(--accent-amber)";
+            badgeBg = "rgba(245, 158, 11, 0.15)";
+        }
+        return `
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; cursor: pointer;"
+                 onclick="switchView('view-link-shield')">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <div style="font-weight: 700; font-size: 12.5px; display: flex; align-items: center; gap: 6px;">
+                        <span>🔗</span>
+                        <span style="color: var(--accent-cyan);">${escapeHtml(link.domain || 'domain')}</span>
+                        <span style="font-size: 10px; background: var(--bg-card); padding: 2px 6px; border-radius: 4px; color: var(--text-muted);">${escapeHtml(link.source_app || 'App')}</span>
+                    </div>
+                    <span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                        ${risk}
+                    </span>
+                </div>
+                <div style="font-size: 11.5px; color: var(--text-secondary); word-break: break-all; margin-bottom: 4px;">
+                    ${escapeHtml(link.url ? (link.url.length > 60 ? link.url.substring(0, 60) + '...' : link.url) : '')}
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: var(--text-muted);">
+                    <span>${escapeHtml(link.verdict || '')}</span>
+                    <span>${formatHistoryTimestamp(link.timestamp)}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function renderHomeDownloadsFeed(downloads) {
+    const container = document.getElementById("home-live-downloads-feed");
+    if (!container) return;
+    if (!downloads || downloads.length === 0) {
+        container.innerHTML = `<div style="color: var(--text-muted); font-size: 13px; padding: 12px; text-align: center;">No downloads inspected yet.</div>`;
+        return;
+    }
+    container.innerHTML = downloads.slice(0, 3).map(dl => {
+        const isFree = dl.is_free_to_download !== false;
+        const badgeColor = isFree ? "var(--accent-green)" : "var(--accent-rose)";
+        const badgeBg = isFree ? "rgba(16, 185, 129, 0.15)" : "rgba(239, 68, 68, 0.15)";
+        const badgeText = isFree ? "FREE TO DOWNLOAD" : "⚠️ BLOCKED";
+        return `
+            <div style="background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer;"
+                 onclick="switchView('view-downloads')">
+                <div>
+                    <div style="font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                        <span>📦</span>
+                        <span style="color: var(--text-primary);">${escapeHtml(dl.file_name || 'file')}</span>
+                        <span style="font-size: 10.5px; background: var(--bg-card); padding: 2px 6px; border-radius: 4px; color: var(--text-muted);">(${escapeHtml(dl.source_type || 'OUTER_SOURCE')})</span>
+                    </div>
+                    <div style="font-size: 11.5px; color: var(--text-secondary); margin-top: 3px;">
+                        ${escapeHtml(dl.verdict || dl.recommendation || '')}
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span class="badge" style="background: ${badgeBg}; color: ${badgeColor}; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 6px;">
+                        ${badgeText}
+                    </span>
+                    <span style="font-size: 11px; color: var(--text-muted);">${formatHistoryTimestamp(dl.timestamp)}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function refreshDashboardLive() {
+    loadDashboardSummary();
+    loadDeviceMessages();
+    loadLinkHistory();
+    loadDownloadHistory();
+    checkGmailStatus();
+    showToast("✓ Live Mobile Telemetry Synced!");
 }
 
 // MAIL SHIELD & INBOX
@@ -273,7 +835,7 @@ async function loadInboxData() {
         const mode = isSeniorMode ? "Senior" : "Adult";
         const res = await fetch(`/api/email/inbox?user_mode=${mode}`);
         const data = await res.json();
-        
+
         if (data.status === "success" && data.inbox) {
             currentInboxData = data.inbox;
             renderInboxCards(filterInboxItems(data.inbox, activeInboxFilter));
@@ -308,9 +870,11 @@ function filterInboxItems(inbox, cat) {
 function renderInboxCards(inbox) {
     const container = document.getElementById("inbox-cards-list");
     if (!container) return;
+    const dict = getCurrentDict();
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
 
     if (!inbox || inbox.length === 0) {
-        container.innerHTML = `<div style="color: var(--text-muted); padding: 20px;">No messages found in this category.</div>`;
+        container.innerHTML = `<div style="color: var(--text-muted); padding: 20px;">${dict.no_messages_found || "No messages found in this category."}</div>`;
         return;
     }
 
@@ -318,7 +882,7 @@ function renderInboxCards(inbox) {
         const evalRes = item.firewall_evaluation || {};
         const decision = evalRes.decision || item.computed_decision || "ALLOW";
         const risk = evalRes.risk_level || item.computed_risk || "LOW";
-        
+
         let riskClass = "risk-low";
         let badgeClass = "low";
         if (decision === "BLOCK" || risk === "CRITICAL" || risk === "HIGH") {
@@ -329,18 +893,24 @@ function renderInboxCards(inbox) {
             badgeClass = "caution";
         }
 
+        const localizedBadge = getLocalizedBadge(decision, dict);
+        const localizedDate = formatLocalizedDate(item.date, dict);
+        const localizedSubject = (typeof translateDynamicText === "function") ? translateDynamicText(item.subject, code) : item.subject;
+        const localizedSenderName = (typeof translateDynamicText === "function") ? translateDynamicText(item.sender_name, code) : item.sender_name;
+        const localizedBody = (typeof translateDynamicText === "function") ? translateDynamicText(item.body, code) : item.body;
+
         return `
             <div class="inbox-card ${riskClass}" onclick="openEmailModal('${item.id}')">
                 <div style="flex: 1; padding-right: 16px;">
                     <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 4px;">
-                        <span class="badge ${badgeClass}">${decision}</span>
-                        <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(item.date)}</span>
+                        <span class="badge ${badgeClass}">${escapeHtml(localizedBadge)}</span>
+                        <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(localizedDate)}</span>
                     </div>
-                    <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">${escapeHtml(item.subject)}</div>
-                    <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;">From: ${escapeHtml(item.sender_name)} (${escapeHtml(item.sender)})</div>
-                    <div style="font-size: 13px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${escapeHtml(item.body)}</div>
+                    <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">${escapeHtml(localizedSubject)}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;">${dict.lbl_from || "From:"} ${escapeHtml(localizedSenderName)} (${escapeHtml(item.sender)})</div>
+                    <div style="font-size: 13px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${escapeHtml(localizedBody)}</div>
                 </div>
-                <div style="font-size: 12px; color: var(--accent-cyan); font-weight: 600;">View Details →</div>
+                <div style="font-size: 12px; color: var(--accent-cyan); font-weight: 600;">${dict.btn_view_details || "View Details →"}</div>
             </div>
         `;
     }).join('');
@@ -349,33 +919,47 @@ function renderInboxCards(inbox) {
 function openEmailModal(emailId) {
     const item = currentInboxData.find(e => e.id === emailId);
     if (!item) return;
+    const dict = getCurrentDict();
+    const code = (typeof getLanguageCode === "function") ? getLanguageCode(currentLanguage) : "en";
 
     const modal = document.getElementById("email-modal");
     const subjectEl = document.getElementById("modal-email-subject");
     const bodyEl = document.getElementById("modal-email-body");
     const evalEl = document.getElementById("modal-email-firewall");
 
-    if (subjectEl) subjectEl.innerText = item.subject;
+    const rawSub = item.subject || dict.email_modal_default_title || "Email Details";
+    const localizedSubject = (typeof translateDynamicText === "function") ? translateDynamicText(rawSub, code) : rawSub;
+    if (subjectEl) subjectEl.innerText = localizedSubject;
+    const localizedDate = formatLocalizedDate(item.date, dict);
+    const localizedSenderName = (typeof translateDynamicText === "function") ? translateDynamicText(item.sender_name, code) : item.sender_name;
+    const localizedBody = (typeof translateDynamicText === "function") ? translateDynamicText(item.body, code) : item.body;
+
     if (bodyEl) {
         bodyEl.innerHTML = `
-            <strong>From:</strong> ${escapeHtml(item.sender_name)} &lt;${escapeHtml(item.sender)}&gt;<br>
-            <strong>Date:</strong> ${escapeHtml(item.date)}<br><br>
-            ${escapeHtml(item.body).replace(/\n/g, '<br>')}
+            <strong>${dict.lbl_from || "From:"}</strong> ${escapeHtml(localizedSenderName)} &lt;${escapeHtml(item.sender)}&gt;<br>
+            <strong>${dict.lbl_date || "Date:"}</strong> ${escapeHtml(localizedDate)}<br><br>
+            ${escapeHtml(localizedBody).replace(/\n/g, '<br>')}
         `;
     }
 
     const evalRes = item.firewall_evaluation || {};
+    const decision = evalRes.decision || item.computed_decision || "ALLOW";
+    const localizedDecision = getLocalizedBadge(decision, dict);
+    const riskLevel = evalRes.risk_level || item.computed_risk || "LOW";
+    const whyList = (evalRes.why || []).map(w => (typeof translateDynamicText === "function") ? translateDynamicText(w, code) : w);
+    const recAction = (typeof translateDynamicText === "function") ? translateDynamicText(evalRes.recommended_action || "Safe to proceed", code) : (evalRes.recommended_action || "Safe to proceed");
+
     if (evalEl) {
         evalEl.innerHTML = `
             <div style="background: var(--bg-subtle); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                 <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px;">
-                    <span class="badge ${evalRes.decision === 'BLOCK' ? 'critical' : evalRes.decision === 'ASK_USER' ? 'caution' : 'low'}">
-                        FIREWALL DECISION: ${evalRes.decision || 'ALLOW'}
+                    <span class="badge ${decision === 'BLOCK' ? 'critical' : decision === 'ASK_USER' ? 'caution' : 'low'}">
+                        ${dict.lbl_firewall_decision || 'FIREWALL DECISION:'} ${escapeHtml(localizedDecision)}
                     </span>
-                    <span style="font-weight: 600; font-size: 13px;">Risk: ${evalRes.risk_level || 'LOW'}</span>
+                    <span style="font-weight: 600; font-size: 13px;">${dict.lbl_risk || 'Risk:'} ${escapeHtml(riskLevel)}</span>
                 </div>
-                ${evalRes.why ? `<div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 6px;"><strong>WHY:</strong> ${escapeHtml(evalRes.why.join(' • '))}</div>` : ''}
-                <div style="font-size: 12px; color: var(--accent-cyan);">Recommended Action: ${escapeHtml(evalRes.recommended_action || 'Safe to proceed')}</div>
+                ${whyList.length ? `<div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 6px;"><strong>${dict.lbl_why || 'WHY:'}</strong> ${escapeHtml(whyList.join(' • '))}</div>` : ''}
+                <div style="font-size: 12px; color: var(--accent-cyan);">${dict.lbl_recommended_action || 'Recommended Action:'} ${escapeHtml(recAction)}</div>
             </div>
         `;
     }
@@ -415,6 +999,7 @@ async function runTrustLensAnalysis() {
         if (data.trust_lens) {
             const tl = data.trust_lens;
             const highlighted = data.highlighted_text || (data.verification && data.verification.highlighted_text);
+            const dict = getCurrentDict();
 
             container.innerHTML = `
                 <div class="card-panel">
@@ -422,22 +1007,22 @@ async function runTrustLensAnalysis() {
                         <span class="badge ${tl.verdict_badge === 'CRITICAL WARNING' || tl.verdict_badge === 'SUSPICIOUS' ? 'critical' : 'low'}">
                             ${escapeHtml(tl.verdict_badge)}
                         </span>
-                        <span style="font-size: 14px; font-weight: 700;">Score: ${tl.risk_score} / 100</span>
+                        <span style="font-size: 14px; font-weight: 700;">${dict.lbl_score || 'Score:'} ${tl.risk_score} / 100</span>
                     </div>
 
                     <div style="margin-bottom: 14px; line-height: 1.6;">
-                        <strong>WHY?</strong>
+                        <strong>${dict.lbl_why || 'WHY?'}</strong>
                         <ul style="padding-left: 20px; color: var(--text-secondary); margin-top: 4px;">
-                            ${tl.why_reasons ? tl.why_reasons.map(w => `<li>${escapeHtml(w)}</li>`).join('') : '<li>Clean evaluation</li>'}
+                            ${tl.why_reasons ? tl.why_reasons.map(w => `<li>${escapeHtml(w)}</li>`).join('') : `<li>${dict.lbl_clean_evaluation || 'Clean evaluation'}</li>`}
                         </ul>
                     </div>
 
                     <div style="margin-bottom: 14px; background: rgba(0,240,255,0.08); padding: 12px; border-radius: 8px; font-weight: 600; color: var(--accent-cyan);">
-                        💡 Recommended Action: ${escapeHtml(tl.actionable_recommendation)}
+                        💡 ${dict.lbl_recommended_action || 'Recommended Action:'} ${escapeHtml(tl.actionable_recommendation)}
                     </div>
 
                     ${highlighted ? `
-                        <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">Highlighted Sensational Words:</div>
+                        <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">${dict.lbl_sensational_words || 'Highlighted Sensational Words:'}</div>
                         <div style="background: var(--bg-subtle); padding: 12px; border-radius: 6px; font-size: 13px; line-height: 1.5;">
                             ${highlighted}
                         </div>
@@ -478,16 +1063,18 @@ async function runScamShieldScan() {
             const evalRes = data.evaluation;
             const dna = evalRes.scam_dna || {};
             const scores = dna.scam_dna_scores || {};
+            const dict = getCurrentDict();
+            const localizedBadge = getLocalizedBadge(evalRes.decision, dict);
 
             container.innerHTML = `
                 <div class="card-panel">
                     <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 12px;">
-                        <span class="badge ${evalRes.decision === 'BLOCK' ? 'critical' : 'low'}">${evalRes.decision}</span>
-                        <span style="font-weight: 700;">Pattern: ${escapeHtml(dna.top_attack_vector || 'General Message')}</span>
+                        <span class="badge ${evalRes.decision === 'BLOCK' ? 'critical' : 'low'}">${escapeHtml(localizedBadge)}</span>
+                        <span style="font-weight: 700;">${dict.lbl_pattern || 'Pattern:'} ${escapeHtml(dna.top_attack_vector || 'General Message')}</span>
                     </div>
 
                     <div style="margin-bottom: 16px;">
-                        <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">SCAM DNA PROFILE:</div>
+                        <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">${dict.lbl_scam_dna || 'SCAM DNA PROFILE:'}</div>
                         ${Object.entries(scores).map(([k, v]) => `
                             <div style="margin-bottom: 8px;">
                                 <div style="display: flex; justify-content: space-between; font-size: 12px;">
@@ -501,7 +1088,7 @@ async function runScamShieldScan() {
 
                     ${evalRes.hinglish_advice ? `
                         <div style="background: rgba(16,185,129,0.1); border: 1px solid var(--accent-green); padding: 12px; border-radius: 8px; color: var(--accent-green); font-size: 13.5px; font-weight: 600;">
-                            Saathi Advice (Hinglish): ${escapeHtml(evalRes.hinglish_advice)}
+                            ${dict.saathi_advice_lbl || 'Saathi Advice:'} ${escapeHtml(evalRes.hinglish_advice)}
                         </div>
                     ` : ''}
                 </div>
@@ -550,12 +1137,13 @@ async function scanPrivacyInput() {
 
         if (data.privacy_analysis) {
             const p = data.privacy_analysis;
+            const dict = getCurrentDict();
             out.innerHTML = `
                 <div style="background: var(--bg-subtle); padding: 16px; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <div style="font-weight: 700; margin-bottom: 6px;">Privacy Risk: ${p.privacy_risk} (Grade: ${p.privacy_grade})</div>
+                    <div style="font-weight: 700; margin-bottom: 6px;">${dict.lbl_privacy_risk || 'Privacy Risk:'} ${p.privacy_risk} (${dict.lbl_grade || 'Grade:'} ${p.privacy_grade})</div>
                     <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 10px;">${escapeHtml(p.explanation)}</div>
                     
-                    <div style="font-size: 12px; font-weight: 700; color: var(--accent-green); margin-bottom: 4px;">Masked Output:</div>
+                    <div style="font-size: 12px; font-weight: 700; color: var(--accent-green); margin-bottom: 4px;">${dict.lbl_masked_output || 'Masked Output:'}</div>
                     <div style="font-family: var(--font-mono); background: var(--bg-card); padding: 10px; border-radius: 6px; font-size: 13px;">
                         ${escapeHtml(p.masked_text)}
                     </div>
@@ -619,7 +1207,8 @@ async function sendChatMessage() {
                 message: userMsg,
                 conversation_id: currentConversationId,
                 user_name: userName,
-                user_mode: mode
+                user_mode: mode,
+                language: currentLanguage
             })
         });
         const data = await res.json();
@@ -661,13 +1250,16 @@ function startNewConversation() {
 
     if (log) {
         log.innerHTML = `
-            <div class="msg-bubble saathi">
+            <div class="msg-bubble saathi" data-initial-greeting="true">
                 <strong>Namaste ${escapeHtml(userName)}! I am your AI Saathi 🙏</strong><br>
-                Started a new conversation session. How can I assist or verify digital safety for you now?
+                Main aapki digital safety, inbox management aur scam detection me madad karta hoon.<br>
+                Ask me: <em>"Is this message safe?"</em>, <em>"What is phishing?"</em>, or paste any suspicious text.
             </div>
         `;
     }
     showToast("✓ Started new conversation session");
+    const input = document.getElementById("chat-input-text");
+    if (input) input.focus();
 }
 
 async function clearCurrentConversation() {
@@ -685,9 +1277,281 @@ async function clearCurrentConversation() {
     }
 }
 
+// ============================================================
+// CHAT HISTORY & CONVERSATION MANAGEMENT
+// ============================================================
+let cachedHistoryConversations = [];
+
+function openChatHistoryModal() {
+    const modal = document.getElementById("chat-history-modal");
+    if (modal) {
+        modal.style.setProperty("display", "flex", "important");
+        modal.classList.add("open");
+    }
+    const searchInput = document.getElementById("chat-history-search");
+    if (searchInput) searchInput.value = "";
+    loadChatHistoryList();
+}
+
+function closeChatHistoryModal() {
+    const modal = document.getElementById("chat-history-modal");
+    if (modal) {
+        modal.style.setProperty("display", "none", "important");
+        modal.classList.remove("open");
+    }
+}
+
+async function loadChatHistoryList() {
+    const listContainer = document.getElementById("chat-history-list");
+    const countEl = document.getElementById("chat-history-status-count");
+    if (!listContainer) return;
+
+    listContainer.innerHTML = `
+        <div style="text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13.5px;">
+            <div style="font-size: 24px; margin-bottom: 8px;">⏳</div>
+            Loading conversations...
+        </div>
+    `;
+
+    try {
+        let url = "/api/chat/conversations";
+        if (userName && userName.trim()) {
+            url += `?user_name=${encodeURIComponent(userName.trim())}`;
+        }
+        const res = await fetch(url);
+        const data = await res.json();
+        
+        let convs = (data && data.conversations) ? data.conversations : [];
+        
+        // If 0 results for user name, fallback to all existing conversations
+        if (convs.length === 0) {
+            const allRes = await fetch("/api/chat/conversations");
+            const allData = await allRes.json();
+            if (allData && allData.conversations && allData.conversations.length > 0) {
+                convs = allData.conversations;
+            }
+        }
+
+        cachedHistoryConversations = convs;
+        renderChatHistoryList(cachedHistoryConversations);
+    } catch (err) {
+        listContainer.innerHTML = `
+            <div style="text-align: center; padding: 40px 20px; color: var(--accent-rose); font-size: 13.5px;">
+                ⚠️ Failed to load previous conversations.
+                <br><br>
+                <button class="quick-btn" onclick="loadChatHistoryList()">🔄 Retry</button>
+            </div>
+        `;
+        if (countEl) countEl.innerText = "Error loading history";
+    }
+}
+
+function filterChatHistoryList() {
+    const searchInput = document.getElementById("chat-history-search");
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : "";
+    if (!query) {
+        renderChatHistoryList(cachedHistoryConversations);
+        return;
+    }
+
+    const filtered = cachedHistoryConversations.filter(c => {
+        const title = (c.title || "").toLowerCase();
+        const snippet = (c.snippet || "").toLowerCase();
+        const convId = (c.conversation_id || "").toLowerCase();
+        const uName = (c.user_name || "").toLowerCase();
+        return title.includes(query) || snippet.includes(query) || convId.includes(query) || uName.includes(query);
+    });
+
+    renderChatHistoryList(filtered);
+}
+
+function renderChatHistoryList(conversations) {
+    const listContainer = document.getElementById("chat-history-list");
+    const countEl = document.getElementById("chat-history-status-count");
+    if (!listContainer) return;
+
+    const dict = getCurrentDict();
+    const openLabel = dict.btn_open_chat || "Open & Continue";
+    const deleteLabel = dict.btn_delete_chat || "Delete";
+    const noChatsLabel = dict.no_chats_found || "No previous conversations found.";
+
+    if (!conversations || conversations.length === 0) {
+        listContainer.innerHTML = `
+            <div style="text-align: center; padding: 48px 20px; color: var(--text-muted);">
+                <div style="font-size: 32px; margin-bottom: 12px;">💬</div>
+                <div style="font-weight: 600; font-size: 14.5px; margin-bottom: 6px; color: var(--text-primary);">${escapeHtml(noChatsLabel)}</div>
+                <div style="font-size: 12.5px; margin-bottom: 20px; color: var(--text-secondary);">Start a new conversation with AI Saathi to see your chat history here.</div>
+                <button class="btn-send" style="padding: 8px 18px; font-size: 13px;" onclick="startNewConversationFromHistory()">➕ Start New Chat</button>
+            </div>
+        `;
+        if (countEl) countEl.innerText = "0 conversations";
+        return;
+    }
+
+    if (countEl) {
+        countEl.innerText = `Showing ${conversations.length} conversation${conversations.length === 1 ? '' : 's'}`;
+    }
+
+    let html = "";
+    conversations.forEach(conv => {
+        const isActive = (conv.conversation_id === currentConversationId);
+        const title = conv.title || "Conversation";
+        const snippet = conv.snippet || "";
+        const msgCount = conv.message_count || 1;
+        const formattedDate = formatHistoryTimestamp(conv.last_updated);
+        const activeBadge = isActive ? `<span class="badge" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); font-size: 10px; padding: 2px 7px;">● Active Now</span>` : "";
+
+        html += `
+            <div class="chat-history-item ${isActive ? 'active' : ''}" onclick="loadConversation('${escapeHtml(conv.conversation_id)}')">
+                <div class="chat-history-item-content">
+                    <div class="chat-history-item-title">
+                        <span>💬 ${escapeHtml(title)}</span>
+                        ${activeBadge}
+                    </div>
+                    ${snippet ? `<div class="chat-history-item-snippet">${escapeHtml(snippet)}</div>` : ''}
+                    <div class="chat-history-item-meta">
+                        <span>🕒 ${escapeHtml(formattedDate)}</span>
+                        <span>💬 ${msgCount} message${msgCount === 1 ? '' : 's'}</span>
+                    </div>
+                </div>
+                <div class="chat-history-actions" onclick="event.stopPropagation()">
+                    <button class="btn-history-open" title="${openLabel}" onclick="loadConversation('${escapeHtml(conv.conversation_id)}')">
+                        ▶ ${openLabel}
+                    </button>
+                    <button class="btn-history-delete" title="${deleteLabel}" onclick="deleteConversation('${escapeHtml(conv.conversation_id)}', event)">
+                        🗑️
+                    </button>
+                </div>
+            </div>
+        `;
+    });
+
+    listContainer.innerHTML = html;
+}
+
+function formatHistoryTimestamp(isoString) {
+    if (!isoString) return "Recently";
+    try {
+        const date = new Date(isoString);
+        if (isNaN(date.getTime())) {
+            const d = new Date(isoString.replace(" ", "T") + "Z");
+            if (!isNaN(d.getTime())) {
+                return d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            }
+            return isoString.slice(0, 16);
+        }
+        const now = new Date();
+        const diffMs = now - date;
+        const diffHours = diffMs / (1000 * 60 * 60);
+
+        if (diffHours < 24 && date.getDate() === now.getDate()) {
+            return `Today, ${date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+        }
+        if (diffHours < 48 && date.getDate() === now.getDate() - 1) {
+            return `Yesterday, ${date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+        }
+        return date.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch {
+        return "Recently";
+    }
+}
+
+async function loadConversation(convId) {
+    if (!convId) return;
+
+    showToast("⏳ Loading conversation...");
+    try {
+        const res = await fetch(`/api/chat/history/${encodeURIComponent(convId)}?limit=100`);
+        const data = await res.json();
+
+        if (data && data.status === "success" && Array.isArray(data.history)) {
+            currentConversationId = convId;
+            updateChatSessionBadge(convId);
+
+            const log = document.getElementById("chat-log");
+            if (log) {
+                log.innerHTML = "";
+                if (data.history.length === 0) {
+                    log.innerHTML = `
+                        <div class="msg-bubble saathi">
+                            <strong>Namaste ${escapeHtml(userName)}! I am your AI Saathi 🙏</strong><br>
+                            This conversation session is active. How can I assist you now?
+                        </div>
+                    `;
+                } else {
+                    data.history.forEach(item => {
+                        appendChatBubble(item.message, item.role === "user" ? "user" : "saathi", item.meta);
+                    });
+                }
+                log.scrollTop = log.scrollHeight;
+            }
+
+            closeChatHistoryModal();
+            showToast("✓ Resumed conversation session");
+            
+            // Switch to AI Saathi view
+            switchView("view-saathi");
+
+            setTimeout(() => {
+                const input = document.getElementById("chat-input-text");
+                if (input) input.focus();
+            }, 100);
+        } else {
+            showToast("⚠️ Could not load conversation history");
+        }
+    } catch (err) {
+        showToast("⚠️ Failed to load conversation");
+    }
+}
+
+async function deleteConversation(convId, event) {
+    if (event) event.stopPropagation();
+    if (!convId) return;
+
+    const dict = getCurrentDict();
+    const confirmMsg = dict.confirm_delete_chat || "Are you sure you want to delete this conversation?";
+    if (!confirm(confirmMsg)) {
+        return;
+    }
+
+    try {
+        const res = await fetch(`/api/chat/history/${encodeURIComponent(convId)}`, {
+            method: "DELETE"
+        });
+        const data = await res.json();
+
+        if (data && data.status === "success") {
+            showToast("✓ Conversation deleted");
+
+            // Remove from cached list
+            cachedHistoryConversations = cachedHistoryConversations.filter(c => c.conversation_id !== convId);
+            renderChatHistoryList(cachedHistoryConversations);
+
+            // If deleted conversation was open in workspace, reset to clean new chat
+            if (currentConversationId === convId) {
+                startNewConversation();
+            }
+        } else {
+            showToast("⚠️ Failed to delete conversation");
+        }
+    } catch (err) {
+        showToast("⚠️ Error deleting conversation");
+    }
+}
+
+function startNewConversationFromHistory() {
+    closeChatHistoryModal();
+    startNewConversation();
+}
+
+function refreshChatHistoryList() {
+    loadChatHistoryList();
+}
+
 function renderActionConfirmationCard(chatData) {
     const log = document.getElementById("chat-log");
     if (!log) return;
+    const dict = getCurrentDict();
 
     const tool = chatData.tool_requested || {};
     const div = document.createElement("div");
@@ -698,14 +1562,14 @@ function renderActionConfirmationCard(chatData) {
 
     div.innerHTML = `
         <div style="font-weight: 700; color: var(--accent-amber); margin-bottom: 6px;">
-            ⚠️ CONFIRMATION REQUIRED
+            ${dict.confirm_required || "⚠️ CONFIRMATION REQUIRED"}
         </div>
         <div style="font-size: 13.5px; margin-bottom: 10px;">
-            AI Saathi requested to execute tool: <strong>${escapeHtml(tool.name || 'External Communication')}</strong>
+            ${dict.confirm_tool_desc || "AI Saathi requested to execute tool:"} <strong>${escapeHtml(tool.name || 'External Communication')}</strong>
         </div>
         <div style="display: flex; gap: 10px;">
-            <button class="btn-send" style="background: var(--accent-green); color: #000;" onclick="confirmPendingAction(true, '${tool.name}', this)">✓ Approve & Execute</button>
-            <button class="quick-btn" style="border-color: var(--accent-rose); color: var(--accent-rose);" onclick="confirmPendingAction(false, '${tool.name}', this)">✕ Decline</button>
+            <button class="btn-send" style="background: var(--accent-green); color: #000;" onclick="confirmPendingAction(true, '${tool.name}', this)">${dict.btn_approve || "✓ Approve & Execute"}</button>
+            <button class="quick-btn" style="border-color: var(--accent-rose); color: var(--accent-rose);" onclick="confirmPendingAction(false, '${tool.name}', this)">${dict.btn_decline || "✕ Decline"}</button>
         </div>
     `;
     log.appendChild(div);
@@ -756,13 +1620,26 @@ function appendChatBubble(text, sender, meta) {
     if (meta && meta.action === "BLOCK") {
         div.style.border = "1px solid var(--accent-rose)";
     }
-    
+
     if (sender === "saathi") {
-        div.innerHTML = parseMarkdown(text);
+        let content = parseMarkdown(text);
+        if (meta && meta.system1) {
+            const s1 = meta.system1;
+            const latency = s1.latency_ms || "25";
+            const actionColor = s1.action === "BLOCK" ? "var(--accent-rose)" : (s1.action === "ASK_CONFIRMATION" ? "var(--accent-amber)" : "var(--accent-cyan)");
+            const badgeHtml = `
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border-subtle); font-size: 11px; color: var(--text-muted);">
+                    <span>⚡ <strong style="color: ${actionColor};">System 1 (Laya)</strong>: ${s1.action} (${latency}ms)</span>
+                    <span style="color: var(--accent-cyan);">🧠 <strong>System 2</strong>: Gemini Reasoning</span>
+                </div>
+            `;
+            content += badgeHtml;
+        }
+        div.innerHTML = content;
     } else {
         div.innerHTML = escapeHtml(text).replace(/\n/g, "<br>");
     }
-    
+
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
 }
@@ -770,11 +1647,13 @@ function appendChatBubble(text, sender, meta) {
 function parseMarkdown(text) {
     if (!text) return "";
     let html = escapeHtml(text);
+    const dict = getCurrentDict();
+    const copyLabel = dict.btn_copy_code || "Copy Code";
 
     // Code blocks with Copy Code button
     html = html.replace(/```([a-zA-Z0-9_\-#\+]*)\n([\s\S]*?)```/g, (match, lang, code) => {
         const cleanLang = lang.trim() || "code";
-        return `<div class="code-block-wrapper" style="background: #11131a; border: 1px solid var(--border-color); border-radius: 8px; margin: 10px 0; overflow: hidden;"><div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 6px 12px; font-size: 11px; font-weight: 600; color: var(--accent-cyan); text-transform: uppercase;"><span>${cleanLang}</span><button class="quick-btn" style="padding: 2px 8px; font-size: 10px;" onclick="copyCode(this)">Copy Code</button></div><pre style="margin:0; padding:12px; font-family: var(--font-mono); font-size: 13px; overflow-x: auto;"><code>${code.trim()}</code></pre></div>`;
+        return `<div class="code-block-wrapper" style="background: #11131a; border: 1px solid var(--border-color); border-radius: 8px; margin: 10px 0; overflow: hidden;"><div style="display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.05); padding: 6px 12px; font-size: 11px; font-weight: 600; color: var(--accent-cyan); text-transform: uppercase;"><span>${cleanLang}</span><button class="quick-btn" style="padding: 2px 8px; font-size: 10px;" onclick="copyCode(this)">${copyLabel}</button></div><pre style="margin:0; padding:12px; font-family: var(--font-mono); font-size: 13px; overflow-x: auto;"><code>${code.trim()}</code></pre></div>`;
     });
 
     // Inline Code
@@ -804,9 +1683,10 @@ function copyCode(btnEl) {
         const codeBlock = codeWrapper.querySelector('code');
         if (codeBlock) {
             const text = codeBlock.innerText;
+            const dict = getCurrentDict();
             navigator.clipboard.writeText(text).then(() => {
                 const orig = btnEl.innerText;
-                btnEl.innerText = "✓ Copied!";
+                btnEl.innerText = dict.copied_success || "✓ Copied!";
                 setTimeout(() => { btnEl.innerText = orig; }, 2000);
             }).catch(() => {
                 showToast("Copied code to clipboard");
@@ -818,13 +1698,14 @@ function copyCode(btnEl) {
 function appendChatBubbleWithRetry(text, retryQuery) {
     const log = document.getElementById("chat-log");
     if (!log) return;
+    const dict = getCurrentDict();
 
     const div = document.createElement("div");
     div.className = "msg-bubble saathi";
     div.style.border = "1px solid var(--accent-amber)";
     div.innerHTML = `
         ${escapeHtml(text)}<br><br>
-        <button class="quick-btn" style="font-size: 11px; padding: 4px 10px;" onclick="retryChatQuery('${escapeHtml(retryQuery)}')">🔄 Retry Request</button>
+        <button class="quick-btn" style="font-size: 11px; padding: 4px 10px;" onclick="retryChatQuery('${escapeHtml(retryQuery)}')">${dict.btn_retry || "🔄 Retry Request"}</button>
     `;
     log.appendChild(div);
     log.scrollTop = log.scrollHeight;
@@ -862,3 +1743,816 @@ function escapeHtml(str) {
     if (!str) return "";
     return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
+
+// Global window bindings for conversation history actions
+window.openChatHistoryModal = openChatHistoryModal;
+window.closeChatHistoryModal = closeChatHistoryModal;
+window.loadChatHistoryList = loadChatHistoryList;
+window.filterChatHistoryList = filterChatHistoryList;
+window.renderChatHistoryList = renderChatHistoryList;
+window.loadConversation = loadConversation;
+window.deleteConversation = deleteConversation;
+window.startNewConversationFromHistory = startNewConversationFromHistory;
+window.refreshChatHistoryList = refreshChatHistoryList;
+window.startNewConversation = startNewConversation;
+
+// Auto-bind history button event listener
+(function bindHistoryButton() {
+    const attach = () => {
+        const btnHistory = document.getElementById("btn-chat-history");
+        if (btnHistory) {
+            btnHistory.onclick = (e) => {
+                e.preventDefault();
+                openChatHistoryModal();
+            };
+        }
+    };
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", attach);
+    } else {
+        attach();
+    }
+})();
+
+
+// ============================================================
+// REAL MOBILE SECURITY MODULES: GMAIL, LINKS, DOWNLOADS, MESSAGES
+// ============================================================
+
+// --- 1. REAL GMAIL IMAP CONNECTION & LIVE SYNC ---
+let gmailState = {
+    isConnected: false,
+    email: null,
+    lastSync: null
+};
+
+async function checkGmailStatus() {
+    try {
+        const res = await fetch("/api/gmail/status", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        gmailState.isConnected = data.is_connected;
+        gmailState.email = data.connected_email;
+        gmailState.lastSync = data.last_sync;
+        updateGmailUI();
+    } catch (err) {
+        console.warn("Gmail status check failed:", err);
+    }
+}
+
+function updateGmailUI() {
+    const titleEl = document.getElementById("gmail-status-title");
+    const badgeEl = document.getElementById("gmail-active-badge");
+    const descEl = document.getElementById("gmail-account-desc");
+    const connectBtn = document.getElementById("btn-connect-gmail");
+    const syncBtn = document.getElementById("btn-sync-gmail");
+    const disconnectBtn = document.getElementById("btn-disconnect-gmail");
+
+    if (gmailState.isConnected && gmailState.email) {
+        if (titleEl) titleEl.innerText = `Live Gmail Active: ${gmailState.email}`;
+        if (badgeEl) {
+            badgeEl.className = "badge";
+            badgeEl.style.background = "rgba(16, 185, 129, 0.2)";
+            badgeEl.style.color = "var(--accent-green)";
+            badgeEl.innerText = "LIVE IMAP CONNECTED";
+        }
+        if (descEl) descEl.innerText = `Connected via secure IMAP SSL. Trust Firewall scans all incoming messages in real-time.`;
+        if (connectBtn) connectBtn.style.display = "none";
+        if (syncBtn) syncBtn.style.display = "inline-block";
+        if (disconnectBtn) disconnectBtn.style.display = "inline-block";
+    } else {
+        if (titleEl) titleEl.innerText = "Live Gmail Protection (IMAP)";
+        if (badgeEl) {
+            badgeEl.className = "badge";
+            badgeEl.style.background = "rgba(100, 116, 139, 0.2)";
+            badgeEl.style.color = "var(--text-muted)";
+            badgeEl.innerText = "SANDBOX DEMO MODE";
+        }
+        if (descEl) descEl.innerText = "Connect your Gmail with a 16-character Google App Password to filter all incoming emails into Spam/Phishing and Safe in real time.";
+        if (connectBtn) connectBtn.style.display = "inline-block";
+        if (syncBtn) syncBtn.style.display = "none";
+        if (disconnectBtn) disconnectBtn.style.display = "none";
+    }
+}
+
+function openGmailModal() {
+    const modal = document.getElementById("modal-gmail-connect");
+    if (modal) modal.style.display = "flex";
+    const errEl = document.getElementById("gmail-connect-error");
+    if (errEl) errEl.style.display = "none";
+}
+
+function closeGmailModal() {
+    const modal = document.getElementById("modal-gmail-connect");
+    if (modal) modal.style.display = "none";
+}
+
+async function submitGmailConnect() {
+    const emailInput = document.getElementById("gmail-connect-email");
+    const passInput = document.getElementById("gmail-connect-password");
+    const submitBtn = document.getElementById("btn-submit-gmail-connect");
+    const errEl = document.getElementById("gmail-connect-error");
+
+    const email = emailInput ? emailInput.value.trim() : "";
+    const pass = passInput ? passInput.value.trim() : "";
+
+    if (!email || !pass) {
+        if (errEl) {
+            errEl.innerText = "Please enter both your Gmail address and 16-character Google App Password.";
+            errEl.style.display = "block";
+        }
+        return;
+    }
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerText = "Connecting to IMAP...";
+    }
+    if (errEl) errEl.style.display = "none";
+
+    try {
+        const res = await fetch("/api/gmail/connect", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email_address: email, app_password: pass })
+        });
+        const data = await res.json();
+
+        if (data.status === "success") {
+            gmailState.isConnected = true;
+            gmailState.email = data.connected_email;
+            updateGmailUI();
+            closeGmailModal();
+            showToast(`Connected to ${email}! Syncing inbox...`);
+            loadInboxData();
+        } else {
+            if (errEl) {
+                errEl.innerText = data.message || "Failed to authenticate with Gmail IMAP.";
+                errEl.style.display = "block";
+            }
+        }
+    } catch (err) {
+        if (errEl) {
+            errEl.innerText = `Network/Connection error: ${err.message}`;
+            errEl.style.display = "block";
+        }
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Connect & Sync Inbox";
+        }
+    }
+}
+
+async function syncLiveGmail() {
+    showToast("Syncing with live Gmail...");
+    try {
+        const res = await fetch("/api/gmail/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store"
+        });
+        const data = await res.json();
+        if (data.status === "success" && data.inbox) {
+            currentInboxData = data.inbox;
+            renderInboxCards(filterInboxItems(currentInboxData, activeInboxFilter));
+            showToast(`Synced ${data.count} live emails from Gmail!`);
+        } else {
+            loadInboxData();
+        }
+    } catch (err) {
+        console.warn("Live Gmail sync failed:", err);
+        loadInboxData();
+    }
+}
+
+async function disconnectLiveGmail() {
+    try {
+        await fetch("/api/gmail/disconnect", { method: "POST" });
+        gmailState.isConnected = false;
+        gmailState.email = null;
+        updateGmailUI();
+        showToast("Gmail disconnected. Reverted to demo sandbox.");
+        loadInboxData();
+    } catch (err) {
+        console.warn("Disconnect failed:", err);
+    }
+}
+
+// --- 2. UNIVERSAL LINK SHIELD (RED / YELLOW / GREEN TIMELINE) ---
+let cachedLinkTimeline = [];
+let activeLinkFilter = "ALL";
+
+async function loadLinkHistory() {
+    try {
+        const res = await fetch("/api/device/link_history?limit=100", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        cachedLinkTimeline = data.timeline || [];
+
+        // Compute counts
+        let total = cachedLinkTimeline.length;
+        let red = 0, yellow = 0, green = 0;
+        cachedLinkTimeline.forEach(item => {
+            const risk = (item.risk_level || "GREEN").toUpperCase();
+            if (risk === "RED") red++;
+            else if (risk === "YELLOW") yellow++;
+            else green++;
+        });
+
+        const totalEl = document.getElementById("link-stat-total");
+        const redEl = document.getElementById("link-stat-red");
+        const yellowEl = document.getElementById("link-stat-yellow");
+        const greenEl = document.getElementById("link-stat-green");
+
+        if (totalEl) totalEl.innerText = total;
+        if (redEl) redEl.innerText = red;
+        if (yellowEl) yellowEl.innerText = yellow;
+        if (greenEl) greenEl.innerText = green;
+
+        renderLinkTimeline(filterLinks(cachedLinkTimeline, activeLinkFilter));
+    } catch (err) {
+        console.warn("Link history fetch failed:", err);
+    }
+}
+
+function filterLinkTimeline(filter) {
+    activeLinkFilter = filter;
+    ["all", "red", "yellow", "green"].forEach(f => {
+        const btn = document.getElementById(`btn-link-filter-${f}`);
+        if (btn) {
+            if (f === filter.toLowerCase()) btn.classList.add("active");
+            else btn.classList.remove("active");
+        }
+    });
+    renderLinkTimeline(filterLinks(cachedLinkTimeline, activeLinkFilter));
+}
+
+function filterLinks(links, filter) {
+    if (filter === "ALL") return links;
+    return links.filter(l => (l.risk_level || "").toUpperCase() === filter.toUpperCase());
+}
+
+function formatTimelineDate(isoStr) {
+    if (!isoStr) return "";
+    try {
+        const d = new Date(isoStr);
+        if (isNaN(d.getTime())) return isoStr;
+        return d.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+        });
+    } catch (e) {
+        return isoStr;
+    }
+}
+
+function renderLinkTimeline(links) {
+    const container = document.getElementById("link-timeline-list");
+    if (!container) return;
+
+    if (!links || links.length === 0) {
+        container.innerHTML = `
+            <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                No links recorded for this filter. Test a link above to see real-time intercept telemetry.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = links.map(item => {
+        const risk = (item.risk_level || "GREEN").toUpperCase();
+        let cardClass = "timeline-card-green";
+        let badgeClass = "badge-green";
+        let statusText = "🟢 GREEN (SAFE)";
+        let icon = "🛡️";
+
+        if (risk === "RED") {
+            cardClass = "timeline-card-red";
+            badgeClass = "badge-red";
+            statusText = "🔴 RED (HIGH THREAT)";
+            icon = "🚨";
+        } else if (risk === "YELLOW") {
+            cardClass = "timeline-card-yellow";
+            badgeClass = "badge-yellow";
+            statusText = "🟡 YELLOW (CAUTION)";
+            icon = "⚠️";
+        }
+
+        const dateFormatted = formatTimelineDate(item.timestamp);
+        const reasonsList = Array.isArray(item.reasons) ? item.reasons : [item.reasons || "Clean destination"];
+        const reasonsHtml = reasonsList.map(r => `<span style="font-size: 11px; background: rgba(0,0,0,0.2); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border-color);">${escapeHtml(r)}</span>`).join(" ");
+
+        return `
+            <div class="timeline-item-card ${cardClass}">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span class="badge ${badgeClass}">${statusText}</span>
+                        <span class="app-chip">📱 App: ${escapeHtml(item.source_app || "Browser")}</span>
+                        <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${icon} ${escapeHtml(item.verdict || "Inspected Link")}</span>
+                    </div>
+                    <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(dateFormatted)}</span>
+                </div>
+                <div style="margin: 6px 0;">
+                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="font-size: 13.5px; color: var(--accent-cyan); text-decoration: underline; word-break: break-all; font-family: monospace;">
+                        ${escapeHtml(item.url)}
+                    </a>
+                </div>
+                <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px;">
+                    Destination Host: <b style="color: var(--text-primary);">${escapeHtml(item.domain || "")}</b>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+                    ${reasonsHtml}
+                </div>
+            </div>
+        `;
+    }).join("");
+}
+
+function setLinkInput(url, app) {
+    const input = document.getElementById("link-check-input");
+    const appSelect = document.getElementById("link-check-app");
+    if (input) input.value = url;
+    if (appSelect) appSelect.value = app;
+}
+
+async function submitCheckLink() {
+    const input = document.getElementById("link-check-input");
+    const appSelect = document.getElementById("link-check-app");
+    const url = input ? input.value.trim() : "";
+    const sourceApp = appSelect ? appSelect.value : "WhatsApp";
+
+    if (!url) {
+        showToast("Please enter a URL to inspect.");
+        return;
+    }
+
+    try {
+        const res = await fetch("/api/device/check_link", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: url, source_app: sourceApp })
+        });
+        const data = await res.json();
+        if (data.status === "success") {
+            const result = data.result || {};
+            const risk = (result.risk_level || "GREEN").toUpperCase();
+            if (risk === "RED") {
+                showToast("🚨 THREAT DETECTED: Link flagged RED!");
+            } else if (risk === "YELLOW") {
+                showToast("⚠️ CAUTION: Link flagged YELLOW!");
+            } else {
+                showToast("🟢 SAFE: Link verified GREEN!");
+            }
+            if (input) input.value = "";
+            loadLinkHistory();
+        }
+    } catch (err) {
+        showToast(`Inspection failed: ${err.message}`);
+    }
+}
+
+async function clearLinkHistory() {
+    if (!confirm("Clear all recorded link history from mobile audit database?")) return;
+    try {
+        await fetch("/api/device/link_history", { method: "DELETE" });
+        showToast("Link history cleared.");
+        loadLinkHistory();
+    } catch (err) {
+        console.warn("Clear link history failed:", err);
+    }
+}
+
+// --- 3. OUTER-SOURCE DOWNLOAD GUARD ---
+let cachedDownloadHistory = [];
+
+async function loadDownloadHistory() {
+    try {
+        const res = await fetch("/api/device/download_history?limit=50", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        cachedDownloadHistory = data.history || [];
+
+        let total = cachedDownloadHistory.length;
+        let blocked = 0, free = 0, permsCount = 0;
+
+        cachedDownloadHistory.forEach(item => {
+            if (item.is_free_to_download) free++;
+            else blocked++;
+            if (item.permissions_flagged && item.permissions_flagged.length > 0) permsCount++;
+        });
+
+        const totalEl = document.getElementById("dl-stat-total");
+        const blockedEl = document.getElementById("dl-stat-blocked");
+        const freeEl = document.getElementById("dl-stat-free");
+        const permsEl = document.getElementById("dl-stat-perms");
+
+        if (totalEl) totalEl.innerText = total;
+        if (blockedEl) blockedEl.innerText = blocked;
+        if (freeEl) freeEl.innerText = free;
+        if (permsEl) permsEl.innerText = permsCount;
+
+        renderDownloadHistory(cachedDownloadHistory);
+    } catch (err) {
+        console.warn("Download history fetch failed:", err);
+    }
+}
+
+function renderDownloadHistory(items) {
+    const container = document.getElementById("download-history-list");
+    if (!container) return;
+
+    if (!items || items.length === 0) {
+        container.innerHTML = `
+            <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                No downloads intercepted yet. Use the simulator above to test outer-source APK inspection.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = items.map(item => {
+        const isFree = item.is_free_to_download;
+        const cardBorder = isFree ? "border-left: 5px solid var(--accent-green);" : "border-left: 5px solid var(--accent-rose);";
+        const bgGrad = isFree ? "linear-gradient(90deg, rgba(16, 185, 129, 0.05) 0%, var(--bg-card) 25%)" : "linear-gradient(90deg, rgba(239, 68, 68, 0.05) 0%, var(--bg-card) 25%)";
+        const badge = isFree
+            ? `<span class="badge badge-green">🟢 FREE TO DOWNLOAD</span>`
+            : `<span class="badge badge-red">🔴 WARNING: BLOCKED</span>`;
+
+        const originTag = item.source_type === "PLAY_STORE"
+            ? `<span class="app-chip" style="color: var(--accent-green);">🛍️ Play Store</span>`
+            : `<span class="app-chip" style="color: var(--accent-amber);">🌐 Outer Source Sideload</span>`;
+
+        const dateFormatted = formatTimelineDate(item.timestamp);
+        const perms = (item.permissions_flagged || []).map(p => `<span style="font-size: 11px; background: rgba(239,68,68,0.15); color: #f87171; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(239,68,68,0.3);">${escapeHtml(p)}</span>`).join(" ");
+        const reasons = (item.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join("");
+
+        return `
+            <div class="stat-card" style="flex-direction: column; align-items: stretch; margin-bottom: 14px; padding: 18px; ${cardBorder} background: ${bgGrad};">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        ${badge}
+                        ${originTag}
+                        <span style="font-weight: 700; font-size: 15px; color: var(--text-primary);">${escapeHtml(item.file_name)}</span>
+                    </div>
+                    <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(dateFormatted)}</span>
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); font-family: monospace; margin-bottom: 6px; word-break: break-all;">
+                    Source: ${escapeHtml(item.source_url)}
+                </div>
+                <div style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">
+                    Verdict: <span style="color: ${isFree ? 'var(--accent-green)' : 'var(--accent-rose)'};">${escapeHtml(item.verdict)}</span> — ${escapeHtml(item.recommendation || "")}
+                </div>
+                ${perms ? `<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; align-items: center;"><span style="font-size: 11.5px; font-weight: 700; color: var(--accent-rose);">Intrusive Permissions:</span> ${perms}</div>` : ""}
+                <ul style="margin: 0; padding-left: 20px; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+                    ${reasons}
+                </ul>
+            </div>
+        `;
+    }).join("");
+}
+
+function setDownloadPreset(type) {
+    const nameInput = document.getElementById("dl-input-name");
+    const urlInput = document.getElementById("dl-input-url");
+    const sourceSelect = document.getElementById("dl-input-source-type");
+    const smsBox = document.getElementById("perm-read-sms");
+    const recvBox = document.getElementById("perm-recv-sms");
+    const overlayBox = document.getElementById("perm-overlay");
+    const installBox = document.getElementById("perm-install");
+    const accessBox = document.getElementById("perm-access");
+
+    if (type === "trojan") {
+        if (nameInput) nameInput.value = "YONO_SBI_QuickUpdate_v4.apk";
+        if (urlInput) urlInput.value = "http://sbi-banking-support.top/dl/YONO_SBI_QuickUpdate_v4.apk";
+        if (sourceSelect) sourceSelect.value = "OUTER_SOURCE";
+        if (smsBox) smsBox.checked = true;
+        if (recvBox) recvBox.checked = true;
+        if (overlayBox) overlayBox.checked = true;
+        if (installBox) installBox.checked = true;
+        if (accessBox) accessBox.checked = false;
+    } else if (type === "mod") {
+        if (nameInput) nameInput.value = "WhatsApp_Gold_VIP.apk";
+        if (urlInput) urlInput.value = "http://telegram-downloads-cdn.xyz/mod/WhatsApp_Gold.apk";
+        if (sourceSelect) sourceSelect.value = "OUTER_SOURCE";
+        if (smsBox) smsBox.checked = true;
+        if (recvBox) recvBox.checked = false;
+        if (overlayBox) overlayBox.checked = false;
+        if (installBox) installBox.checked = false;
+        if (accessBox) accessBox.checked = true;
+    } else {
+        if (nameInput) nameInput.value = "assignment_notes.pdf";
+        if (urlInput) urlInput.value = "https://drive.google.com/uc?id=9a8b7c6d5e&export=download";
+        if (sourceSelect) sourceSelect.value = "OUTER_SOURCE";
+        if (smsBox) smsBox.checked = false;
+        if (recvBox) recvBox.checked = false;
+        if (overlayBox) overlayBox.checked = false;
+        if (installBox) installBox.checked = false;
+        if (accessBox) accessBox.checked = false;
+    }
+}
+
+async function submitInspectDownload() {
+    const nameInput = document.getElementById("dl-input-name");
+    const urlInput = document.getElementById("dl-input-url");
+    const sourceSelect = document.getElementById("dl-input-source-type");
+
+    const fileName = nameInput ? nameInput.value.trim() : "";
+    const sourceUrl = urlInput ? urlInput.value.trim() : "";
+    const sourceType = sourceSelect ? sourceSelect.value : "OUTER_SOURCE";
+
+    if (!fileName || !sourceUrl) {
+        showToast("Please enter file name and source URL.");
+        return;
+    }
+
+    const perms = [];
+    ["read-sms", "recv-sms", "overlay", "install", "access"].forEach(id => {
+        const el = document.getElementById(`perm-${id}`);
+        if (el && el.checked) perms.push(el.value);
+    });
+
+    try {
+        const res = await fetch("/api/device/inspect_download", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                file_name: fileName,
+                source_url: sourceUrl,
+                source_type: sourceType,
+                permissions_requested: perms
+            })
+        });
+        const data = await res.json();
+        if (data.status === "success" && data.verdict) {
+            const v = data.verdict;
+            if (v.is_free_to_download) {
+                showToast(`🟢 CLEARANCE: Free to download!`);
+            } else {
+                showToast(`🚨 WARNING: Download blocked as potential threat!`);
+            }
+            loadDownloadHistory();
+        }
+    } catch (err) {
+        showToast(`Download inspection failed: ${err.message}`);
+    }
+}
+
+async function clearDownloadHistory() {
+    if (!confirm("Clear download audit history?")) return;
+    try {
+        await fetch("/api/device/download_history", { method: "DELETE" });
+        showToast("Download audit log cleared.");
+        loadDownloadHistory();
+    } catch (err) {
+        console.warn("Clear downloads failed:", err);
+    }
+}
+
+// --- 4. DEVICE MESSAGES & SMS SECURITY SCANNER ---
+let cachedDeviceMessages = [];
+let activeMessageFilter = "ALL";
+
+async function loadDeviceMessages() {
+    try {
+        const [msgRes, statsRes] = await Promise.all([
+            fetch("/api/device/messages?limit=100", { cache: "no-store" }),
+            fetch("/api/device/message_stats", { cache: "no-store" })
+        ]);
+
+        if (msgRes.ok) {
+            const data = await msgRes.json();
+            cachedDeviceMessages = data.messages || [];
+            renderDeviceMessages(filterMessages(cachedDeviceMessages, activeMessageFilter));
+        }
+
+        if (statsRes.ok) {
+            const statsData = await statsRes.json();
+            const stats = statsData.stats || {};
+            const totalEl = document.getElementById("msg-stat-total");
+            const secureEl = document.getElementById("msg-stat-secure");
+            const insecureEl = document.getElementById("msg-stat-insecure");
+            const scoreEl = document.getElementById("msg-stat-score");
+
+            if (totalEl) totalEl.innerText = stats.total || 0;
+            if (secureEl) secureEl.innerText = stats.secure || 0;
+            if (insecureEl) insecureEl.innerText = stats.insecure || 0;
+            if (scoreEl) scoreEl.innerText = `${stats.protection_score || 100}%`;
+        }
+    } catch (err) {
+        console.warn("Device messages fetch failed:", err);
+    }
+}
+
+function filterDeviceMessages(filter) {
+    activeMessageFilter = filter;
+    ["all", "secure", "insecure", "caution"].forEach(f => {
+        const btn = document.getElementById(`btn-msg-filter-${f}`);
+        if (btn) {
+            if (f === filter.toLowerCase()) btn.classList.add("active");
+            else btn.classList.remove("active");
+        }
+    });
+    renderDeviceMessages(filterMessages(cachedDeviceMessages, activeMessageFilter));
+}
+
+function filterMessages(messages, filter) {
+    if (filter === "ALL") return messages;
+    return messages.filter(m => (m.security_status || "").toUpperCase() === filter.toUpperCase());
+}
+
+function renderDeviceMessages(messages) {
+    const container = document.getElementById("device-messages-list");
+    if (!container) return;
+
+    if (!messages || messages.length === 0) {
+        container.innerHTML = `
+            <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                No messages found for this filter.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = messages.map(item => {
+        const status = (item.security_status || "SECURE").toUpperCase();
+        let cardBorder = "border-left: 5px solid var(--accent-green);";
+        let bgGrad = "linear-gradient(90deg, rgba(16, 185, 129, 0.05) 0%, var(--bg-card) 25%)";
+        let badge = `<span class="badge badge-green">🟢 SECURE</span>`;
+
+        if (status === "INSECURE") {
+            cardBorder = "border-left: 5px solid var(--accent-rose);";
+            bgGrad = "linear-gradient(90deg, rgba(239, 68, 68, 0.05) 0%, var(--bg-card) 25%)";
+            badge = `<span class="badge badge-red">🔴 INSECURE (THREAT)</span>`;
+        } else if (status === "CAUTION") {
+            cardBorder = "border-left: 5px solid var(--accent-amber);";
+            bgGrad = "linear-gradient(90deg, rgba(245, 158, 11, 0.05) 0%, var(--bg-card) 25%)";
+            badge = `<span class="badge badge-yellow">🟡 CAUTION</span>`;
+        }
+
+        const dateFormatted = formatTimelineDate(item.timestamp);
+        const links = (item.extracted_links || []).map(l => `<a href="${escapeHtml(l)}" target="_blank" style="font-size: 11.5px; color: var(--accent-cyan); text-decoration: underline; margin-right: 6px;">🔗 ${escapeHtml(l)}</a>`).join("");
+        const reasons = (item.reasons || []).map(r => `<li>${escapeHtml(r)}</li>`).join("");
+
+        return `
+            <div class="stat-card" style="flex-direction: column; align-items: stretch; margin-bottom: 14px; padding: 18px; ${cardBorder} background: ${bgGrad};">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        ${badge}
+                        <span class="app-chip">📱 ${escapeHtml(item.app || "SMS")}</span>
+                        <span style="font-weight: 700; font-size: 14.5px; color: var(--text-primary);">${escapeHtml(item.sender)}</span>
+                        ${item.is_otp ? `<span class="badge" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan); font-size: 10px;">OTP / 2FA</span>` : ""}
+                    </div>
+                    <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(dateFormatted)}</span>
+                </div>
+                <div style="font-weight: 600; font-size: 13.5px; color: var(--text-primary); margin-bottom: 6px;">
+                    Category: <span style="color: ${status === 'INSECURE' ? 'var(--accent-rose)' : 'var(--text-primary)'};">${escapeHtml(item.threat_category || "Standard Communication")}</span>
+                </div>
+                <div style="font-size: 13px; line-height: 1.5; color: var(--text-secondary); background: var(--bg-subtle); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border-color); margin-bottom: 8px;">
+                    ${escapeHtml(item.body)}
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">
+                    <b>Saathi Analysis:</b> ${escapeHtml(item.analysis_summary || "")}
+                </div>
+                ${links ? `<div style="margin-bottom: 6px;"><b>Detected Links:</b> ${links}</div>` : ""}
+                ${reasons ? `<ul style="margin: 0; padding-left: 18px; font-size: 11.5px; color: var(--text-muted);">${reasons}</ul>` : ""}
+            </div>
+        `;
+    }).join("");
+}
+
+function setMessagePreset(type) {
+    const senderInput = document.getElementById("msg-input-sender");
+    const bodyInput = document.getElementById("msg-input-body");
+    const appSelect = document.getElementById("msg-input-app");
+
+    if (type === "electricity") {
+        if (senderInput) senderInput.value = "+918812345678";
+        if (bodyInput) bodyInput.value = "Dear consumer, your electricity power will be disconnected tonight at 9:30 PM from electricity office because your previous month bill was not updated. Please immediately contact our officer at 8812345678.";
+        if (appSelect) appSelect.value = "SMS";
+    } else if (type === "sbi_kyc") {
+        if (senderInput) senderInput.value = "+919876543210";
+        if (bodyInput) bodyInput.value = "Dear Customer, your SBI YONO account will be blocked today. Please update your PAN immediately to avoid suspension: http://sbi-kyc-update-login.com/pan";
+        if (appSelect) appSelect.value = "SMS";
+    } else if (type === "bank_legit") {
+        if (senderInput) senderInput.value = "VK-SBIINB";
+        if (bodyInput) bodyInput.value = "Dear Customer, INR 4,500.00 debited from A/C XX4921 on 11-Oct-26 via UPI/Ref 6284910294. Call 1800111109 if not done by you.";
+        if (appSelect) appSelect.value = "SMS";
+    } else {
+        if (senderInput) senderInput.value = "AX-GOOGLE";
+        if (bodyInput) bodyInput.value = "G-492194 is your Google verification code. Never share this code with anyone.";
+        if (appSelect) appSelect.value = "SMS";
+    }
+}
+
+async function submitAnalyzeMessage() {
+    const senderInput = document.getElementById("msg-input-sender");
+    const bodyInput = document.getElementById("msg-input-body");
+    const appSelect = document.getElementById("msg-input-app");
+
+    const sender = senderInput ? senderInput.value.trim() : "";
+    const body = bodyInput ? bodyInput.value.trim() : "";
+    const app = appSelect ? appSelect.value : "SMS";
+
+    if (!sender || !body) {
+        showToast("Please enter both sender ID and message text.");
+        return;
+    }
+
+    try {
+        const res = await fetch("/api/device/sync_messages", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                messages: [{ sender: sender, body: body, app: app }]
+            })
+        });
+        const data = await res.json();
+        if (data.status === "success") {
+            const first = (data.messages && data.messages[0]) || {};
+            const status = (first.security_status || "SECURE").toUpperCase();
+            if (status === "INSECURE") {
+                showToast(`🚨 THREAT FLAGGED: ${first.threat_category || "Insecure Message"}`);
+            } else {
+                showToast(`🟢 SECURE: Message verified safe.`);
+            }
+            if (bodyInput) bodyInput.value = "";
+            loadDeviceMessages();
+        }
+    } catch (err) {
+        showToast(`Message analysis failed: ${err.message}`);
+    }
+}
+
+async function clearDeviceMessages() {
+    if (!confirm("Clear scanned device messages from database?")) return;
+    try {
+        await fetch("/api/device/messages", { method: "DELETE" });
+        showToast("Device messages cleared.");
+        loadDeviceMessages();
+    } catch (err) {
+        console.warn("Clear device messages failed:", err);
+    }
+}
+
+// --- 5. MOBILE PERMISSION ONBOARDING MODAL ---
+function openMobileSetupModal() {
+    const modal = document.getElementById("modal-mobile-setup");
+    if (modal) modal.style.display = "flex";
+}
+
+function closeMobileSetupModal() {
+    const modal = document.getElementById("modal-mobile-setup");
+    if (modal) modal.style.display = "none";
+}
+
+function saveMobilePermissions() {
+    localStorage.setItem("veristasos_mobile_permissions_granted", "true");
+    closeMobileSetupModal();
+    showToast("🛡️ Mobile device protection active and permissions granted!");
+    const badgeText = document.getElementById("mobile-badge-text");
+    if (badgeText) badgeText.innerText = "Mobile Guard: ACTIVE";
+}
+
+function checkMobileOnboarding() {
+    const granted = localStorage.getItem("veristasos_mobile_permissions_granted");
+    if (!granted) {
+        // First visit: show mobile onboarding after a gentle delay
+        setTimeout(() => {
+            openMobileSetupModal();
+        }, 1200);
+    }
+}
+
+// Export functions to window for onclick handlers
+window.checkGmailStatus = checkGmailStatus;
+window.openGmailModal = openGmailModal;
+window.closeGmailModal = closeGmailModal;
+window.submitGmailConnect = submitGmailConnect;
+window.syncLiveGmail = syncLiveGmail;
+window.disconnectLiveGmail = disconnectLiveGmail;
+
+window.loadLinkHistory = loadLinkHistory;
+window.filterLinkTimeline = filterLinkTimeline;
+window.setLinkInput = setLinkInput;
+window.submitCheckLink = submitCheckLink;
+window.clearLinkHistory = clearLinkHistory;
+
+window.loadDownloadHistory = loadDownloadHistory;
+window.setDownloadPreset = setDownloadPreset;
+window.submitInspectDownload = submitInspectDownload;
+window.clearDownloadHistory = clearDownloadHistory;
+
+window.loadDeviceMessages = loadDeviceMessages;
+window.filterDeviceMessages = filterDeviceMessages;
+window.setMessagePreset = setMessagePreset;
+window.submitAnalyzeMessage = submitAnalyzeMessage;
+window.clearDeviceMessages = clearDeviceMessages;
+
+window.openMobileSetupModal = openMobileSetupModal;
+window.closeMobileSetupModal = closeMobileSetupModal;
+window.saveMobilePermissions = saveMobilePermissions;

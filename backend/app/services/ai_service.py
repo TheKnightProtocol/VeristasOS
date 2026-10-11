@@ -11,6 +11,8 @@ import urllib.request
 import urllib.error
 from typing import Any, Dict, Generator, List, Optional
 
+from app.services.gemini_service import gemini_service_instance
+
 
 SAATHI_SYSTEM_PROMPT = """You are AI Saathi, the conversational intelligence layer of VeristasOS.
 
@@ -41,6 +43,7 @@ class AIService:
         self.base_url = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         self.ollama_host = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
         self.llamacpp_host = os.getenv("LLAMA_CPP_HOST", "http://127.0.0.1:8080").rstrip("/")
+        self.gemini_service = gemini_service_instance
 
     def generate_response(
         self,
@@ -53,25 +56,43 @@ class AIService:
         user_name = (user_context or {}).get("user_name", "User")
         user_mode = (user_context or {}).get("user_mode", "Adult")
 
-        # 1. Try Cloud LLM Provider if configured
+        # 1. Primary Intelligence: Try Google Gemini with Dual-Key Automatic Failover
+        user_lang = (user_context or {}).get("language", "English")
+        lang_instruction = ""
+        if user_lang and user_lang.lower() not in ("auto", "english"):
+            lang_instruction = f"\nCRITICAL LANGUAGE INSTRUCTION: The user has selected '{user_lang}' as their preferred interface language. You MUST respond directly and naturally in {user_lang} (using proper native script), keeping technical terms understandable, unless the user specifically asks for code or English translation."
+
+        if self.provider in ("auto", "gemini") and self.gemini_service.is_configured():
+            sys_prompt = f"{SAATHI_SYSTEM_PROMPT}\nUser Name: {user_name}\nMode: {user_mode}\nSelected Language: {user_lang}{lang_instruction}"
+            gemini_res = self.gemini_service.generate_content(
+                prompt=message,
+                system_prompt=sys_prompt,
+                history=history,
+                temperature=0.4,
+                max_tokens=1200,
+            )
+            if gemini_res.get("success"):
+                return gemini_res
+
+        # 2. Try Cloud LLM Provider if configured
         if self.provider in ("cloud", "openai", "auto") and self.api_key:
             res = self._call_cloud_llm(message, history, user_name, user_mode)
             if res.get("success"):
                 return res
 
-        # 2. Try Ollama if requested or auto
+        # 3. Try Ollama if requested or auto
         if self.provider in ("ollama", "auto"):
             res = self._call_ollama(message, history, user_name)
             if res.get("success"):
                 return res
 
-        # 3. Try Llama.cpp if requested or auto
+        # 4. Try Llama.cpp if requested or auto
         if self.provider in ("llamacpp", "llama", "auto"):
             res = self._call_llamacpp(message, history, user_name)
             if res.get("success"):
                 return res
 
-        # 4. Fallback to Local Deterministic Reasoning Engine
+        # 5. Fallback to Local Deterministic Reasoning Engine
         return self._deterministic_fallback(message, history, user_name, user_mode)
 
     def stream_response(
@@ -81,6 +102,35 @@ class AIService:
         user_context: Optional[Dict[str, Any]] = None,
     ) -> Generator[str, None, None]:
         """Stream response chunks line-by-line via Server-Sent Events."""
+        user_name = (user_context or {}).get("user_name", "User")
+        user_mode = (user_context or {}).get("user_mode", "Adult")
+        user_lang = (user_context or {}).get("language", "English")
+        lang_instruction = ""
+        if user_lang and user_lang.lower() not in ("auto", "english"):
+            lang_instruction = f"\nCRITICAL LANGUAGE INSTRUCTION: The user has selected '{user_lang}' as their preferred interface language. You MUST respond directly and naturally in {user_lang} (using proper native script), keeping technical terms understandable, unless the user specifically asks for code or English translation."
+
+        # Stream via Gemini if available
+        if self.provider in ("auto", "gemini") and self.gemini_service.is_configured():
+            sys_prompt = f"{SAATHI_SYSTEM_PROMPT}\nUser Name: {user_name}\nMode: {user_mode}\nSelected Language: {user_lang}{lang_instruction}"
+            stream_worked = False
+            for item in self.gemini_service.stream_content(
+                prompt=message,
+                system_prompt=sys_prompt,
+                history=conversation_history,
+                temperature=0.4,
+                max_tokens=1200,
+            ):
+                if item.get("chunk"):
+                    stream_worked = True
+                    chunk_data = json.dumps({
+                        "chunk": item.get("chunk", ""),
+                        "provider": item.get("provider", "Google Gemini"),
+                        "failover": item.get("failover", False),
+                    })
+                    yield f"data: {chunk_data}\n\n"
+            if stream_worked:
+                return
+
         res = self.generate_response(message, conversation_history, user_context)
         full_text = res.get("text", "")
         

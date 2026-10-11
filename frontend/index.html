@@ -1,9 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="VeristasOS — Your AI Saathi. Safety-first personal AI agent for digital trust, privacy protection, and permission-controlled autonomous actions.">
+    <meta name="description"
+        content="VeristasOS — Your AI Saathi. Safety-first personal AI agent for digital trust, privacy protection, and permission-controlled autonomous actions.">
     <meta name="theme-color" content="#0f1015">
     <title>VeristasOS — Your AI Saathi</title>
 
@@ -11,7 +13,11 @@
         /* =========================================================
            VERISTASOS — YOUR AI SAATHI DESIGN SYSTEM
         ========================================================= */
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
 
         :root {
             --bg-workspace: #121319;
@@ -63,7 +69,8 @@
             --accent-violet: #7c3aed;
         }
 
-        html, body {
+        html,
+        body {
             height: 100%;
             font-family: var(--font-sans);
             background-color: var(--bg-workspace);
@@ -79,36 +86,40 @@
             position: relative;
         }
 
-        /* SIDEBAR NAVIGATION */
+        /* SIDEBAR NAVIGATION — BUTTERY SMOOTH CURSOR-SENSITIVE AUTO-EXPAND */
         .sidebar {
-            width: var(--sidebar-width);
+            width: var(--sidebar-collapsed-width);
             background-color: var(--bg-sidebar);
             border-right: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 16px;
+            padding: 16px 12px;
             flex-shrink: 0;
-            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                padding 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.35s ease;
             z-index: 50;
+            overflow-x: hidden;
+            white-space: nowrap;
+            will-change: width, box-shadow;
         }
 
-        .sidebar.collapsed {
-            width: var(--sidebar-collapsed-width);
-            padding: 16px 10px;
-        }
-
-        .sidebar.collapsed .nav-text,
-        .sidebar.collapsed .brand-text,
-        .sidebar.collapsed .footer-text {
-            display: none !important;
+        .sidebar:hover,
+        .sidebar.hover-expanded {
+            width: var(--sidebar-width);
+            padding: 16px 16px;
+            box-shadow: 12px 0 36px rgba(0, 0, 0, 0.45);
+            border-color: rgba(0, 240, 255, 0.18);
         }
 
         .brand-header {
             display: flex;
             align-items: center;
-            justify-content: space-between;
             margin-bottom: 24px;
+            overflow: hidden;
+            height: 42px;
         }
 
         .brand {
@@ -116,6 +127,7 @@
             align-items: center;
             gap: 12px;
             cursor: pointer;
+            width: 100%;
         }
 
         .brand-icon {
@@ -143,6 +155,24 @@
             font-size: 11px;
             color: var(--accent-cyan);
             font-weight: 600;
+        }
+
+        .brand-text {
+            opacity: 0;
+            transform: translateX(-12px);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+            pointer-events: none;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .sidebar:hover .brand-text,
+        .sidebar.hover-expanded .brand-text {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+            transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.08s,
+                transform 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.06s;
         }
 
         .btn-sidebar-toggle {
@@ -174,8 +204,8 @@
         .nav-item {
             display: flex;
             align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
+            gap: 14px;
+            padding: 10px 10px;
             border-radius: var(--radius-md);
             color: var(--text-secondary);
             cursor: pointer;
@@ -183,9 +213,38 @@
             font-size: 13.5px;
             transition: all 0.2s ease;
             position: relative;
+            overflow: hidden;
+            white-space: nowrap;
         }
 
-        .nav-item:hover, .nav-item.active {
+        .nav-item span:first-child {
+            font-size: 18px;
+            min-width: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .nav-text {
+            opacity: 0;
+            transform: translateX(-10px);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .sidebar:hover .nav-text,
+        .sidebar.hover-expanded .nav-text {
+            opacity: 1;
+            transform: translateX(0);
+            pointer-events: auto;
+            transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.07s,
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.05s;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
             background-color: var(--bg-hover);
             color: var(--text-primary);
         }
@@ -195,6 +254,24 @@
             background: linear-gradient(90deg, rgba(0, 240, 255, 0.12), transparent);
             color: var(--text-primary);
             font-weight: 600;
+        }
+
+        .footer-text {
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .sidebar:hover .footer-text,
+        .sidebar.hover-expanded .footer-text {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+            transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
         }
 
         /* MAIN CONTENT AREA */
@@ -242,7 +319,8 @@
             cursor: pointer;
         }
 
-        .btn-theme-toggle, .btn-mode-toggle {
+        .btn-theme-toggle,
+        .btn-mode-toggle {
             padding: 6px 14px;
             border-radius: 20px;
             border: 1px solid var(--border-color);
@@ -346,12 +424,30 @@
             font-size: 20px;
         }
 
-        .stat-icon.red { background: rgba(239, 68, 68, 0.15); color: var(--accent-rose); }
-        .stat-icon.yellow { background: rgba(245, 158, 11, 0.15); color: var(--accent-amber); }
-        .stat-icon.green { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
+        .stat-icon.red {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-rose);
+        }
 
-        .stat-val { font-size: 22px; font-weight: 800; }
-        .stat-lbl { font-size: 12px; color: var(--text-muted); }
+        .stat-icon.yellow {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--accent-amber);
+        }
+
+        .stat-icon.green {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--accent-green);
+        }
+
+        .stat-val {
+            font-size: 22px;
+            font-weight: 800;
+        }
+
+        .stat-lbl {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
 
         .quick-actions-bar {
             display: flex;
@@ -390,10 +486,21 @@
             transition: all 0.2s ease;
         }
 
-        .inbox-card:hover { border-color: var(--accent-cyan); }
-        .inbox-card.risk-high { border-left: 4px solid var(--accent-rose); }
-        .inbox-card.risk-caution { border-left: 4px solid var(--accent-amber); }
-        .inbox-card.risk-low { border-left: 4px solid var(--accent-green); }
+        .inbox-card:hover {
+            border-color: var(--accent-cyan);
+        }
+
+        .inbox-card.risk-high {
+            border-left: 4px solid var(--accent-rose);
+        }
+
+        .inbox-card.risk-caution {
+            border-left: 4px solid var(--accent-amber);
+        }
+
+        .inbox-card.risk-low {
+            border-left: 4px solid var(--accent-green);
+        }
 
         .badge {
             padding: 4px 10px;
@@ -403,9 +510,21 @@
             text-transform: uppercase;
         }
 
-        .badge.critical, .badge.high { background: rgba(239, 68, 68, 0.2); color: var(--accent-rose); }
-        .badge.caution { background: rgba(245, 158, 11, 0.2); color: var(--accent-amber); }
-        .badge.low { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); }
+        .badge.critical,
+        .badge.high {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-rose);
+        }
+
+        .badge.caution {
+            background: rgba(245, 158, 11, 0.2);
+            color: var(--accent-amber);
+        }
+
+        .badge.low {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
 
         /* CHAT WORKSPACE */
         .chat-container {
@@ -511,14 +630,24 @@
 
         /* MODAL DIALOGS */
         .modal-overlay {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0, 0, 0, 0.75);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            background: rgba(0, 0, 0, 0.8) !important;
+            backdrop-filter: blur(8px) !important;
+            -webkit-backdrop-filter: blur(8px) !important;
             display: none;
+            align-items: center !important;
+            justify-content: center !important;
+            z-index: 99999 !important;
+        }
+
+        .modal-overlay.open {
+            display: flex !important;
         }
 
         .modal-card {
@@ -530,6 +659,140 @@
             padding: 24px;
             max-height: 85vh;
             overflow-y: auto;
+        }
+
+        /* CHAT HISTORY MODAL & CARDS */
+        .chat-history-modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            width: 95%;
+            max-width: 650px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            padding: 0 !important;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.96) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .chat-history-item {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .chat-history-item:hover {
+            border-color: var(--accent-cyan);
+            background: var(--bg-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .chat-history-item.active {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.06);
+        }
+
+        .chat-history-item-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .chat-history-item-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chat-history-item-snippet {
+            font-size: 12.5px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+
+        .chat-history-item-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .chat-history-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .btn-history-open {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+            color: #000;
+            font-size: 11.5px;
+            font-weight: 700;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-history-open:hover {
+            opacity: 0.9;
+            transform: scale(1.02);
+        }
+
+        .btn-history-delete {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 6px 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-history-delete:hover {
+            background: rgba(239, 68, 68, 0.15);
+            border-color: var(--accent-rose);
+            color: var(--accent-rose);
+        }
+
+        .active-filter-pill {
+            background: var(--accent-cyan) !important;
+            color: #000 !important;
+            font-weight: 700 !important;
+            border-color: var(--accent-cyan) !important;
         }
 
         .toast-banner {
@@ -547,451 +810,1224 @@
             font-weight: 600;
             font-size: 13px;
         }
+
+        /* MOBILE SECURITY COMPONENTS & TIMELINE */
+        .timeline-item-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-bottom: 14px;
+            position: relative;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .timeline-item-card:hover {
+            transform: translateX(4px);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+        }
+        .timeline-card-red {
+            border-left: 5px solid var(--accent-rose);
+            background: linear-gradient(90deg, rgba(239, 68, 68, 0.05) 0%, var(--bg-card) 25%);
+        }
+        .timeline-card-yellow {
+            border-left: 5px solid var(--accent-amber);
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.05) 0%, var(--bg-card) 25%);
+        }
+        .timeline-card-green {
+            border-left: 5px solid var(--accent-green);
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.05) 0%, var(--bg-card) 25%);
+        }
+        .badge-red {
+            background: rgba(239, 68, 68, 0.18) !important;
+            color: #ef4444 !important;
+            border: 1px solid rgba(239, 68, 68, 0.4) !important;
+            font-weight: 800;
+        }
+        .badge-yellow {
+            background: rgba(245, 158, 11, 0.18) !important;
+            color: #f59e0b !important;
+            border: 1px solid rgba(245, 158, 11, 0.4) !important;
+            font-weight: 800;
+        }
+        .badge-green {
+            background: rgba(16, 185, 129, 0.18) !important;
+            color: #10b981 !important;
+            border: 1px solid rgba(16, 185, 129, 0.4) !important;
+            font-weight: 800;
+        }
+        .app-chip {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 6px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .security-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 99999 !important;
+            padding: 20px;
+        }
+        .security-modal-container {
+            background: var(--bg-card);
+            border: 1px solid var(--accent-cyan);
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 580px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.6);
+            padding: 28px;
+            position: relative;
+        }
     </style>
 </head>
+
 <body>
 
-<div class="app-layout">
-    <!-- LEFT SIDEBAR NAVIGATION -->
-    <aside class="sidebar" id="sidebar-container">
-        <div>
-            <div class="brand-header">
-                <div class="brand" onclick="switchView('view-home')">
-                    <div class="brand-icon">S</div>
-                    <div class="brand-text">
-                        <div class="brand-title">VERISTASOS</div>
-                        <div class="brand-tagline">YOUR AI SAATHI</div>
+    <div class="app-layout">
+        <!-- LEFT SIDEBAR NAVIGATION (CURSOR-SENSITIVE AUTO-EXPAND) -->
+        <aside class="sidebar" id="sidebar-container">
+            <div>
+                <div class="brand-header">
+                    <div class="brand" onclick="switchView('view-home')" title="VeristasOS — Your AI Saathi">
+                        <div class="brand-icon">S</div>
+                        <div class="brand-text">
+                            <div class="brand-title" data-i18n="brand_title">VERISTASOS</div>
+                            <div class="brand-tagline" data-i18n="brand_tagline">YOUR AI SAATHI</div>
+                        </div>
                     </div>
                 </div>
-                <button class="btn-sidebar-toggle" id="toggle-sidebar" title="Toggle Sidebar (☰)">☰</button>
+
+                <ul class="nav-list">
+                    <li class="nav-item active" data-target="view-home" title="Home">
+                        <span>🏠</span> <span class="nav-text" data-i18n="nav_home">Home</span>
+                    </li>
+                    <li class="nav-item" data-target="view-link-shield" title="Link Shield (Red/Yellow/Green)">
+                        <span>🔗</span> <span class="nav-text">Link Shield</span>
+                    </li>
+                    <li class="nav-item" data-target="view-downloads" title="Outer-Source Download Guard">
+                        <span>💾</span> <span class="nav-text">Download Guard</span>
+                    </li>
+                    <li class="nav-item" data-target="view-device-messages" title="Device Messages Scanner">
+                        <span>💬</span> <span class="nav-text">Device Messages</span>
+                    </li>
+                    <li class="nav-item" data-target="view-mail-shield" title="Mail Shield">
+                        <span>📧</span> <span class="nav-text" data-i18n="nav_mail_shield">Mail Shield</span>
+                    </li>
+                    <li class="nav-item" data-target="view-trust-lens" title="Trust Lens">
+                        <span>🧠</span> <span class="nav-text" data-i18n="nav_trust_lens">Trust Lens</span>
+                    </li>
+                    <li class="nav-item" data-target="view-scam-shield" title="Scam Shield">
+                        <span>🚨</span> <span class="nav-text" data-i18n="nav_scam_shield">Scam Shield</span>
+                    </li>
+                    <li class="nav-item" data-target="view-privacy" title="Privacy Shield">
+                        <span>🔐</span> <span class="nav-text" data-i18n="nav_privacy">Privacy Shield</span>
+                    </li>
+                    <li class="nav-item" data-target="view-family" title="Family">
+                        <span>👨‍👩‍👧</span> <span class="nav-text" data-i18n="nav_family">Family</span>
+                    </li>
+                    <li class="nav-item" data-target="view-safety-score" title="Safety Score">
+                        <span>🛡️</span> <span class="nav-text" data-i18n="nav_safety_score">Safety Score</span>
+                    </li>
+                    <li class="nav-item" data-target="view-saathi" title="AI Saathi Chat">
+                        <span>🤖</span> <span class="nav-text" data-i18n="nav_saathi">AI Saathi Chat</span>
+                    </li>
+                    <li class="nav-item" data-target="view-permissions" title="Permissions">
+                        <span>⚙️</span> <span class="nav-text" data-i18n="nav_permissions">Permissions</span>
+                    </li>
+                </ul>
             </div>
 
-            <ul class="nav-list">
-                <li class="nav-item active" data-target="view-home">
-                    <span>🏠</span> <span class="nav-text" data-i18n="nav_home">Home</span>
-                </li>
-                <li class="nav-item" data-target="view-trust-lens">
-                    <span>🧠</span> <span class="nav-text" data-i18n="nav_trust_lens">Trust Lens</span>
-                </li>
-                <li class="nav-item" data-target="view-scam-shield">
-                    <span>🚨</span> <span class="nav-text" data-i18n="nav_scam_shield">Scam Shield</span>
-                </li>
-                <li class="nav-item" data-target="view-privacy">
-                    <span>🔐</span> <span class="nav-text" data-i18n="nav_privacy">Privacy Shield</span>
-                </li>
-                <li class="nav-item" data-target="view-mail-shield">
-                    <span>📧</span> <span class="nav-text" data-i18n="nav_mail_shield">Mail Shield</span>
-                </li>
-                <li class="nav-item" data-target="view-family">
-                    <span>👨‍👩‍👧</span> <span class="nav-text" data-i18n="nav_family">Family</span>
-                </li>
-                <li class="nav-item" data-target="view-safety-score">
-                    <span>🛡️</span> <span class="nav-text" data-i18n="nav_safety_score">Safety Score</span>
-                </li>
-                <li class="nav-item" data-target="view-saathi">
-                    <span>🤖</span> <span class="nav-text" data-i18n="nav_saathi">AI Saathi Chat</span>
-                </li>
-                <li class="nav-item" data-target="view-permissions">
-                    <span>⚙️</span> <span class="nav-text" data-i18n="nav_permissions">Permissions</span>
-                </li>
-            </ul>
-        </div>
-
-        <div class="footer-text" style="font-size: 11px; color: var(--text-muted); padding: 10px 0; border-top: 1px solid var(--border-color);">
-            VeristasOS v1.0 • College Evaluation Demo
-        </div>
-    </aside>
-
-    <!-- MAIN CONTENT CONTAINER -->
-    <main class="main-content">
-        <!-- TOPBAR -->
-        <header class="topbar">
-            <div class="topbar-title">
-                <span id="current-view-title">Good afternoon 👋</span>
-                <span style="font-size: 12px; color: var(--text-muted);">| Aap busy ho. Saathi sambhal lega.</span>
+            <div class="footer-text" data-i18n="footer_text"
+                style="font-size: 11px; color: var(--text-muted); padding: 10px 0; border-top: 1px solid var(--border-color);">
+                VeristasOS v1.0 • College Evaluation Demo
             </div>
-            <div class="topbar-actions">
-                <!-- MULTILINGUAL LANGUAGE SELECTOR -->
-                <select class="select-lang" id="select-language" onchange="changeLanguage(this.value)">
-                    <option value="English">🌐 English</option>
-                    <option value="Hinglish">🌐 Hinglish</option>
-                    <option value="Hindi">🌐 हिन्दी (Hindi)</option>
-                    <option value="Bengali">🌐 বাংলা (Bengali)</option>
-                    <option value="Telugu">🌐 తెలుగు (Telugu)</option>
-                    <option value="Marathi">🌐 मराठी (Marathi)</option>
-                    <option value="Tamil">🌐 தமிழ் (Tamil)</option>
-                    <option value="Gujarati">🌐 ગુજરાતી (Gujarati)</option>
-                    <option value="Kannada">🌐 ಕನ್ನಡ (Kannada)</option>
-                    <option value="Malayalam">🌐 മലയാളം (Malayalam)</option>
-                    <option value="Punjabi">🌐 ਪੰਜਾਬੀ (Punjabi)</option>
-                    <option value="Odia">🌐 ଓଡ଼ିଆ (Odia)</option>
-                    <option value="Assamese">🌐 অসমীয়া (Assamese)</option>
-                    <option value="Urdu">🌐 اردو (Urdu)</option>
-                    <option value="Auto">🌐 Auto Detect</option>
-                </select>
+        </aside>
 
-                <!-- THEME TOGGLE SWITCH -->
-                <button class="btn-theme-toggle" id="toggle-theme" onclick="toggleTheme()">
-                    <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
-                </button>
-
-                <!-- SENIOR CITIZEN MODE TOGGLE -->
-                <button class="btn-mode-toggle" id="toggle-senior-mode">
-                    <span>👴</span> <span id="senior-mode-text">Senior Mode: OFF</span>
-                </button>
-            </div>
-        </header>
-
-        <!-- VIEW 1: HOME DASHBOARD -->
-        <div id="view-home" class="workspace-view active">
-            <div class="daily-brief-hero">
-                <div class="hero-text">
-                    <h1 id="home-greeting-heading">Good afternoon, <span id="user-display-name">User</span> 👋</h1>
-                    <p>Your digital safety overview. Protect. Understand. Act.</p>
+        <!-- MAIN CONTENT CONTAINER -->
+        <main class="main-content">
+            <!-- TOPBAR -->
+            <header class="topbar">
+                <div class="topbar-title">
+                    <span id="current-view-title" data-i18n="good_afternoon">Good afternoon 👋</span>
+                    <span style="font-size: 12px; color: var(--text-muted);" data-i18n="tagline_subtitle">| Aap busy ho. Saathi sambhal lega.</span>
                 </div>
-                <div class="safety-meter-box">
-                    <div class="safety-score-num">87 / 100</div>
-                    <div style="font-size: 11px; color: var(--text-muted);">Digital Safety Score</div>
+                <div class="topbar-actions">
+                    <!-- MULTILINGUAL LANGUAGE SELECTOR -->
+                    <select class="select-lang" id="select-language" onchange="changeLanguage(this.value)">
+                        <option value="English">🌐 English</option>
+                        <option value="Hinglish">🌐 Hinglish</option>
+                        <option value="Hindi">🌐 हिन्दी (Hindi)</option>
+                        <option value="Bengali">🌐 বাংলা (Bengali)</option>
+                        <option value="Telugu">🌐 తెలుగు (Telugu)</option>
+                        <option value="Marathi">🌐 मराठी (Marathi)</option>
+                        <option value="Tamil">🌐 தமிழ் (Tamil)</option>
+                        <option value="Gujarati">🌐 ગુજરાતી (Gujarati)</option>
+                        <option value="Kannada">🌐 ಕನ್ನಡ (Kannada)</option>
+                        <option value="Malayalam">🌐 മലയാളം (Malayalam)</option>
+                        <option value="Punjabi">🌐 ਪੰਜਾਬੀ (Punjabi)</option>
+                        <option value="Odia">🌐 ଓଡ଼ିଆ (Odia)</option>
+                        <option value="Assamese">🌐 অসমীয়া (Assamese)</option>
+                        <option value="Urdu">🌐 اردو (Urdu)</option>
+                        <option value="Auto">🌐 Auto Detect</option>
+                    </select>
+
+                    <!-- THEME TOGGLE SWITCH -->
+                    <button class="btn-theme-toggle" id="toggle-theme" onclick="toggleTheme()">
+                        <span id="theme-icon">🌙</span> <span id="theme-text" data-i18n="theme_dark">Dark</span>
+                    </button>
+
+                    <!-- SENIOR CITIZEN MODE TOGGLE -->
+                    <button class="btn-mode-toggle" id="toggle-senior-mode">
+                        <span>👴</span> <span id="senior-mode-text" data-i18n="senior_mode_off">Senior Mode: OFF</span>
+                    </button>
+
+                    <!-- MOBILE PERMISSIONS ONBOARDING BUTTON -->
+                    <button class="quick-btn" id="btn-mobile-onboarding" onclick="openMobileSetupModal()"
+                        style="border-radius: 20px; font-weight: 700; font-size: 11.5px; display: flex; align-items: center; gap: 6px; background: rgba(0, 240, 255, 0.08); border-color: rgba(0, 240, 255, 0.4); color: var(--accent-cyan);"
+                        title="Mobile Device Security Permissions & Status">
+                        <span>📱</span> <span id="mobile-badge-text">Mobile Guard: ACTIVE</span>
+                    </button>
+
+                    <!-- DIRECT APK DOWNLOAD BUTTON IN TOPBAR -->
+                    <a href="/download/VeristasOS_Mobile_Guard.apk" download="VeristasOS_Mobile_Guard.apk" id="btn-topbar-apk"
+                        style="text-decoration: none; padding: 6px 14px; font-size: 11.5px; font-weight: 700; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #00f0ff, #0284c7); color: #000; box-shadow: 0 0 12px rgba(0, 240, 255, 0.4); transition: transform 0.2s ease;"
+                        title="Download VeristasOS Android Mobile Companion APK (25 KB)">
+                        <span>📥</span> <span>Download Mobile APK</span>
+                    </a>
+
+                    <!-- SYSTEM 1 + SYSTEM 2 HYBRID STATUS BADGE -->
+                    <div id="gemini-status-badge"
+                        style="font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; cursor: pointer;"
+                        title="System 1 (Laya) + System 2 (Gemini) Status (Click to refresh)"
+                        onclick="updateGeminiStatusBadge()">
+                        <span style="font-size: 8px;">●</span> <span id="gemini-badge-text">⚡ Hybrid: Laya + Gemini</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- VIEW 1: HOME DASHBOARD (MOBILE COMMAND CENTER) -->
+            <div id="view-home" class="workspace-view active">
+                <div class="daily-brief-hero">
+                    <div class="hero-text">
+                        <h1 id="home-greeting-heading"><span data-i18n="greeting_prefix">Good afternoon,</span> <span id="user-display-name">User</span> 👋</h1>
+                        <p data-i18n="hero_overview_desc">VeristasOS Mobile Security Command Center — Active Shield on Your Device</p>
+                    </div>
+                    <div class="safety-meter-box">
+                        <div class="safety-score-num" data-raw-num="87 / 100">87 / 100</div>
+                        <div style="font-size: 11px; color: var(--text-muted);" data-i18n="digital_safety_score">Digital Safety Score</div>
+                    </div>
+                </div>
+
+                <!-- ANDROID MOBILE COMPANION APK BANNER -->
+                <div class="card-panel" style="background: linear-gradient(135deg, rgba(0, 240, 255, 0.12), rgba(168, 85, 247, 0.12)); border: 1px solid rgba(0, 240, 255, 0.35); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25); border-radius: var(--radius-lg); padding: 22px; margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                        <div style="flex: 1; min-width: 280px;">
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.4); font-weight: 700;">🟢 ANDROID APK v1.0.0</span>
+                                <span class="badge" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan); border: 1px solid rgba(0, 240, 255, 0.3);">SIGNED & COMPILED (25 KB)</span>
+                            </div>
+                            <h2 style="font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                                <span>📱</span> VeristasOS Mobile Security Guard APK
+                            </h2>
+                            <p style="color: var(--text-secondary); font-size: 13px; line-height: 1.5; margin-bottom: 12px;">
+                                Install directly on your Android phone. Operates silently in the background: scans all incoming SMS for banking/KYC fraud, intercepts outer-source APK downloads before installation, and verifies every clicked link across WhatsApp, Chrome & Telegram.
+                            </p>
+                            <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--text-muted);">
+                                <span style="background: var(--bg-subtle); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);">1️⃣ Download APK</span>
+                                <span style="background: var(--bg-subtle); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);">2️⃣ Allow Install Unknown Apps in Settings</span>
+                                <span style="background: var(--bg-subtle); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border-color);">3️⃣ Enable Accessibility Protection</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start; justify-content: center;">
+                            <a href="/download/VeristasOS_Mobile_Guard.apk" download="VeristasOS_Mobile_Guard.apk" class="btn-send"
+                                style="text-decoration: none; padding: 14px 24px; font-size: 14px; font-weight: 800; border-radius: 12px; display: inline-flex; align-items: center; gap: 10px; box-shadow: 0 0 20px rgba(0, 240, 255, 0.35); background: linear-gradient(135deg, #00f0ff, #0284c7); color: #000;">
+                                <span style="font-size: 18px;">📥</span> <span>Download APK (VeristasOS_Mobile_Guard.apk)</span>
+                            </a>
+                            <div style="display: flex; gap: 8px; width: 100%;">
+                                <button class="quick-btn" onclick="openMobileSetupModal()" style="flex: 1; font-size: 11.5px; padding: 8px 12px; justify-content: center;">
+                                    ⚙️ Setup & Permissions
+                                </button>
+                                <button class="quick-btn" onclick="refreshDashboardLive()" style="font-size: 11.5px; padding: 8px 12px; justify-content: center;" title="Refresh live telemetry">
+                                    🔄 Sync Live Data
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE MOBILE SECURITY METRICS GRID -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                        <span>🛡️</span> Live Mobile Security Telemetry
+                    </div>
+                    <span style="font-size: 11px; color: var(--accent-cyan); font-weight: 600;">● Real-time Local SQLite Sync</span>
+                </div>
+                <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 24px;">
+                    <!-- STAT 1: DEVICE MESSAGES -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-device-messages')">
+                        <div class="stat-icon" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan);">💬</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-messages">6 Total</div>
+                            <div class="stat-lbl">Device Messages (SMS)</div>
+                            <div style="font-size: 11px; margin-top: 4px; display: flex; gap: 6px;">
+                                <span style="color: var(--accent-rose); font-weight: 700;" id="stat-home-msg-threats">3 Threats</span> ·
+                                <span style="color: var(--accent-green); font-weight: 700;" id="stat-home-msg-safe">3 Safe</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STAT 2: LINK SHIELD -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-link-shield')">
+                        <div class="stat-icon" style="background: rgba(168, 85, 247, 0.15); color: var(--accent-violet);">🔗</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-links">7 Audited</div>
+                            <div class="stat-lbl">Universal Link Shield</div>
+                            <div style="font-size: 11px; margin-top: 4px; display: flex; gap: 6px;">
+                                <span style="color: var(--accent-rose); font-weight: 700;" id="stat-home-links-red">4 Red</span> ·
+                                <span style="color: var(--accent-amber); font-weight: 700;" id="stat-home-links-yellow">1 Yellow</span> ·
+                                <span style="color: var(--accent-green); font-weight: 700;" id="stat-home-links-green">2 Green</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STAT 3: DOWNLOAD GUARD -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-downloads')">
+                        <div class="stat-icon" style="background: rgba(239, 68, 68, 0.15); color: var(--accent-rose);">💾</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-downloads">8 Inspected</div>
+                            <div class="stat-lbl">Outer-Source Downloads</div>
+                            <div style="font-size: 11px; margin-top: 4px; display: flex; gap: 6px;">
+                                <span style="color: var(--accent-rose); font-weight: 700;" id="stat-home-dl-blocked">4 Blocked</span> ·
+                                <span style="color: var(--accent-green); font-weight: 700;" id="stat-home-dl-free">4 Allowed</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- STAT 4: GMAIL IMAP SHIELD -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-mail-shield')">
+                        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-green);">📧</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-gmail-val">Mail Shield</div>
+                            <div class="stat-lbl">Live Gmail IMAP Filter</div>
+                            <div style="font-size: 11px; margin-top: 4px; color: var(--accent-cyan); font-weight: 600;" id="stat-home-gmail-status">
+                                Ready to Connect
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LIVE ACTIVITY FEEDS (2-COLUMN GRID) -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; margin-bottom: 24px;">
+                    <!-- LEFT COLUMN: FRAUD SMS & DEVICE MESSAGES INTERCEPTED -->
+                    <div class="card-panel" style="margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                            <div style="font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                                <span>🚨</span> Insecure Messages & Scams Intercepted
+                            </div>
+                            <button class="quick-btn" onclick="switchView('view-device-messages')" style="font-size: 11px; padding: 4px 8px;">
+                                View All (SMS) →
+                            </button>
+                        </div>
+                        <div id="home-live-messages-feed" style="display: flex; flex-direction: column; gap: 10px;">
+                            <!-- Populated dynamically by app.js -->
+                        </div>
+                    </div>
+
+                    <!-- RIGHT COLUMN: RECENT LINK AUDITS & TIMELINE -->
+                    <div class="card-panel" style="margin-bottom: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                            <div style="font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                                <span>🔗</span> Live Clicked Links Timeline
+                            </div>
+                            <button class="quick-btn" onclick="switchView('view-link-shield')" style="font-size: 11px; padding: 4px 8px;">
+                                Full Timeline →
+                            </button>
+                        </div>
+                        <div id="home-live-links-feed" style="display: flex; flex-direction: column; gap: 10px;">
+                            <!-- Populated dynamically by app.js -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION: OUTER-SOURCE DOWNLOAD ALERTS -->
+                <div class="card-panel" style="margin-bottom: 24px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                        <div style="font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px;">
+                            <span>💾</span> Outer-Source Sideload & Download Inspection Feed
+                        </div>
+                        <button class="quick-btn" onclick="switchView('view-downloads')" style="font-size: 11px; padding: 4px 8px;">
+                            Download History →
+                        </button>
+                    </div>
+                    <div id="home-live-downloads-feed" style="display: flex; flex-direction: column; gap: 10px;">
+                        <!-- Populated dynamically by app.js -->
+                    </div>
+                </div>
+
+                <!-- QUICK SHORTCUT BUTTONS -->
+                <div style="font-size: 13px; font-weight: 600; margin-bottom: 10px;" data-i18n="quick_shortcuts">Quick Assistant Shortcuts</div>
+                <div class="quick-actions-bar">
+                    <button class="quick-btn" data-i18n="btn_check_inbox" onclick="sendQuickPrompt('Check my inbox')">📧 Check my inbox</button>
+                    <button class="quick-btn" data-i18n="btn_anything_important" onclick="sendQuickPrompt('Anything important today?')">🟡 Anything important today?</button>
+                    <button class="quick-btn" data-i18n="btn_is_message_safe" onclick="sendQuickPrompt('Is this message safe?')">🛡️ Is this message safe?</button>
+                    <button class="quick-btn" data-i18n="btn_what_should_i_do" onclick="sendQuickPrompt('What should I do?')">💡 What should I do?</button>
+                    <button class="quick-btn" data-i18n="btn_demo_scam" style="border-color: var(--accent-rose); color: var(--accent-rose);"
+                        onclick="loadKycDemoScenario()">🚨 Demo: Bank KYC Scam</button>
+                </div>
+
+                <div id="senior-banner-container" style="display: none;"></div>
+
+                <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px; display: none;" data-i18n="actions_needed_header">🔴 Actions Needed</div>
+                <div id="home-red-list" style="display: none;"></div>
+
+                <div style="font-size: 14px; font-weight: 700; margin-top: 20px; margin-bottom: 12px; display: none;" data-i18n="pending_reviews_header">🟡 Pending Reviews</div>
+                <div id="home-yellow-list" style="display: none;"></div>
+            </div>
+
+
+            <!-- VIEW 2: TRUST LENS ANALYZER -->
+            <div id="view-trust-lens" class="workspace-view">
+                <h2 data-i18n="trust_lens_title">🧠 Trust Lens Decision Engine</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 16px;" data-i18n="trust_lens_sub">
+                    Can I trust this? Unified WHY → EVIDENCE → CONFIDENCE → RELIABILITY → ACTION decision analyzer.
+                </p>
+
+                <div class="card-panel">
+                    <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 8px;" data-i18n="trust_lens_eval_label">Content / Message / URL to Evaluate:</label>
+                    <textarea id="trust-lens-input" class="chat-input" rows="4"
+                        style="width: 100%; font-family: inherit; margin-bottom: 14px;"
+                        data-i18n-placeholder="trust_lens_placeholder"
+                        placeholder="Paste article text, message, or URL to analyze with Trust Lens..."></textarea>
+
+                    <div style="display: flex; gap: 10px;">
+                        <button class="btn-send" id="btn-analyze-lens" data-i18n="trust_lens_btn_analyze" onclick="runTrustLensAnalysis()">Analyze</button>
+                        <button class="quick-btn" data-i18n="trust_lens_btn_preset" onclick="loadKycDemoScenario()">Load Bank KYC Preset</button>
+                    </div>
+                </div>
+
+                <div id="trust-lens-output-container"></div>
+            </div>
+
+            <!-- VIEW 3: INDIA-FIRST SCAM SHIELD -->
+            <div id="view-scam-shield" class="workspace-view">
+                <h2 data-i18n="scam_shield_title">🚨 Bharat Scam Shield & Scam DNA</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 16px;" data-i18n="scam_shield_sub">
+                    Check suspicious messages before you act across KYC, UPI, OTP, Bank, Investment, Job, and Courier scam vectors.
+                </p>
+
+                <div class="quick-actions-bar" style="margin-bottom: 16px;">
+                    <button class="quick-btn" data-i18n="scam_cat_kyc" onclick="filterScamCategory('KYC')">🏦 KYC</button>
+                    <button class="quick-btn" data-i18n="scam_cat_upi" onclick="filterScamCategory('UPI')">💳 UPI</button>
+                    <button class="quick-btn" data-i18n="scam_cat_otp" onclick="filterScamCategory('OTP')">🔑 OTP</button>
+                    <button class="quick-btn" data-i18n="scam_cat_invest" onclick="filterScamCategory('INVESTMENT')">📈 Investment</button>
+                    <button class="quick-btn" data-i18n="scam_cat_job" onclick="filterScamCategory('JOB')">💼 Fake Job</button>
+                    <button class="quick-btn" data-i18n="scam_cat_courier" onclick="filterScamCategory('COURIER')">📦 Courier</button>
+                </div>
+
+                <div class="card-panel">
+                    <textarea id="scam-shield-input" class="chat-input" rows="3"
+                        style="width: 100%; font-family: inherit; margin-bottom: 14px;"
+                        data-i18n-placeholder="scam_shield_placeholder"
+                        placeholder="Paste suspicious message or SMS (English or Hinglish)..."></textarea>
+                    <button class="btn-send" id="btn-scan-scam" data-i18n="scam_shield_btn_scan" onclick="runScamShieldScan()">Analyze</button>
+                </div>
+
+                <div id="scam-shield-output"></div>
+            </div>
+
+            <!-- VIEW 4: PRIVACY SHIELD PII SCANNER -->
+            <div id="view-privacy" class="workspace-view">
+                <h2 data-i18n="privacy_shield_title">🔐 Layer 1 — Privacy Shield</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 16px;" data-i18n="privacy_shield_sub">Detects and redacts Aadhaar, PAN, UPI IDs, OTPs, and phone numbers before AI processing.</p>
+
+                <div class="card-panel">
+                    <textarea id="privacy-input-text" class="chat-input" rows="4"
+                        style="width: 100%; font-family: inherit; margin-bottom: 14px;"
+                        data-i18n-placeholder="privacy_shield_placeholder"
+                        placeholder="Enter text with Aadhaar (3456 7890 1234), PAN (ABCDE1234F), or UPI (user@upi)..."></textarea>
+                    <button class="btn-send" data-i18n="privacy_shield_btn_scan" onclick="scanPrivacyInput()">Scan & Mask Data</button>
+
+                    <div id="privacy-scan-output" style="margin-top: 20px;"></div>
                 </div>
             </div>
 
-            <!-- STATS COUNTERS -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-icon red">🔴</div>
+            <!-- VIEW 5: MAIL SHIELD (PROTECTED INBOX & REAL GMAIL IMAP) -->
+            <div id="view-mail-shield" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
                     <div>
-                        <div class="stat-val" id="stat-red-count">2</div>
-                        <div class="stat-lbl">Actions Needed (Blocked)</div>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon yellow">🟡</div>
-                    <div>
-                        <div class="stat-val" id="stat-yellow-count">3</div>
-                        <div class="stat-lbl">Items to Review</div>
-                    </div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon green">🟢</div>
-                    <div>
-                        <div class="stat-val" id="stat-green-count">8</div>
-                        <div class="stat-lbl">Handled Automatically</div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- QUICK SHORTCUT BUTTONS -->
-            <div style="font-size: 13px; font-weight: 600; margin-bottom: 10px;">Quick Assistant Shortcuts</div>
-            <div class="quick-actions-bar">
-                <button class="quick-btn" onclick="sendQuickPrompt('Check my inbox')">📧 Check my inbox</button>
-                <button class="quick-btn" onclick="sendQuickPrompt('Anything important today?')">🟡 Anything important today?</button>
-                <button class="quick-btn" onclick="sendQuickPrompt('Is this message safe?')">🛡️ Is this message safe?</button>
-                <button class="quick-btn" onclick="sendQuickPrompt('What should I do?')">💡 What should I do?</button>
-                <button class="quick-btn" style="border-color: var(--accent-rose); color: var(--accent-rose);" onclick="loadKycDemoScenario()">🚨 Demo: Bank KYC Scam</button>
-            </div>
-
-            <div id="senior-banner-container" style="display: none;"></div>
-
-            <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px;">🔴 Actions Needed</div>
-            <div id="home-red-list"></div>
-
-            <div style="font-size: 14px; font-weight: 700; margin-top: 20px; margin-bottom: 12px;">🟡 Pending Reviews</div>
-            <div id="home-yellow-list"></div>
-        </div>
-
-        <!-- VIEW 2: TRUST LENS ANALYZER -->
-        <div id="view-trust-lens" class="workspace-view">
-            <h2>🧠 Trust Lens Decision Engine</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 16px;">
-                Can I trust this? Unified WHY → EVIDENCE → CONFIDENCE → RELIABILITY → ACTION decision analyzer.
-            </p>
-
-            <div class="card-panel">
-                <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 8px;">Content / Message / URL to Evaluate:</label>
-                <textarea id="trust-lens-input" class="chat-input" rows="4" style="width: 100%; font-family: inherit; margin-bottom: 14px;" placeholder="Paste article text, message, or URL to analyze with Trust Lens..."></textarea>
-                
-                <div style="display: flex; gap: 10px;">
-                    <button class="btn-send" id="btn-analyze-lens" onclick="runTrustLensAnalysis()">Analyze</button>
-                    <button class="quick-btn" onclick="loadKycDemoScenario()">Load Bank KYC Preset</button>
-                </div>
-            </div>
-
-            <div id="trust-lens-output-container"></div>
-        </div>
-
-        <!-- VIEW 3: INDIA-FIRST SCAM SHIELD -->
-        <div id="view-scam-shield" class="workspace-view">
-            <h2>🚨 Bharat Scam Shield & Scam DNA</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 16px;">
-                Check suspicious messages before you act across KYC, UPI, OTP, Bank, Investment, Job, and Courier scam vectors.
-            </p>
-
-            <div class="quick-actions-bar" style="margin-bottom: 16px;">
-                <button class="quick-btn" onclick="filterScamCategory('KYC')">🏦 KYC</button>
-                <button class="quick-btn" onclick="filterScamCategory('UPI')">💳 UPI</button>
-                <button class="quick-btn" onclick="filterScamCategory('OTP')">🔑 OTP</button>
-                <button class="quick-btn" onclick="filterScamCategory('INVESTMENT')">📈 Investment</button>
-                <button class="quick-btn" onclick="filterScamCategory('JOB')">💼 Fake Job</button>
-                <button class="quick-btn" onclick="filterScamCategory('COURIER')">📦 Courier</button>
-            </div>
-
-            <div class="card-panel">
-                <textarea id="scam-shield-input" class="chat-input" rows="3" style="width: 100%; font-family: inherit; margin-bottom: 14px;" placeholder="Paste suspicious message or SMS (English or Hinglish)..."></textarea>
-                <button class="btn-send" id="btn-scan-scam" onclick="runScamShieldScan()">Analyze</button>
-            </div>
-
-            <div id="scam-shield-output"></div>
-        </div>
-
-        <!-- VIEW 4: PRIVACY SHIELD PII SCANNER -->
-        <div id="view-privacy" class="workspace-view">
-            <h2>🔐 Layer 1 — Privacy Shield</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 16px;">Detects and redacts Aadhaar, PAN, UPI IDs, OTPs, and phone numbers before AI processing.</p>
-            
-            <div class="card-panel">
-                <textarea id="privacy-input-text" class="chat-input" rows="4" style="width: 100%; font-family: inherit; margin-bottom: 14px;" placeholder="Enter text with Aadhaar (3456 7890 1234), PAN (ABCDE1234F), or UPI (user@upi)..."></textarea>
-                <button class="btn-send" onclick="scanPrivacyInput()">Scan & Mask Data</button>
-
-                <div id="privacy-scan-output" style="margin-top: 20px;"></div>
-            </div>
-        </div>
-
-        <!-- VIEW 5: MAIL SHIELD (PROTECTED INBOX) -->
-        <div id="view-mail-shield" class="workspace-view">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <h2>📧 Protected Mail Shield</h2>
-                <button class="quick-btn" onclick="refreshInbox()">🔄 Refresh Inbox</button>
-            </div>
-
-            <div class="quick-actions-bar">
-                <button class="quick-btn active" onclick="filterInboxCategory('ALL')">All Messages</button>
-                <button class="quick-btn" onclick="filterInboxCategory('HIGH')">🔴 High Risk</button>
-                <button class="quick-btn" onclick="filterInboxCategory('CAUTION')">🟡 Reviews</button>
-                <button class="quick-btn" onclick="filterInboxCategory('LOW')">🟢 Handled</button>
-            </div>
-
-            <div id="inbox-cards-list"></div>
-        </div>
-
-        <!-- VIEW 6: FAMILY SAFETY DASHBOARD -->
-        <div id="view-family" class="workspace-view">
-            <h2>👨‍👩‍👧 Family Safety Dashboard</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 20px;">Safety monitoring across family profiles.</p>
-            
-            <div class="stats-grid">
-                <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
-                    <div style="display: flex; justify-content: space-between; width: 100%;">
-                        <span style="font-weight: 700; font-size: 16px;">👨 Dad</span>
-                        <span class="badge critical">1 SCAM DETECTED</span>
-                    </div>
-                    <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
-                        KYC expiry scam email blocked automatically by Trust Firewall.
-                    </div>
-                </div>
-
-                <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
-                    <div style="display: flex; justify-content: space-between; width: 100%;">
-                        <span style="font-weight: 700; font-size: 16px;">👩 Mom</span>
-                        <span class="badge low">SAFE</span>
-                    </div>
-                    <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
-                        No critical threats or sensitive data leaks detected.
-                    </div>
-                </div>
-
-                <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
-                    <div style="display: flex; justify-content: space-between; width: 100%;">
-                        <span style="font-weight: 700; font-size: 16px;">👨‍🎓 Child / Teen</span>
-                        <span class="badge caution">2 MONITORED</span>
-                    </div>
-                    <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
-                        2 social media link reviews completed safely.
-                    </div>
-                </div>
-
-                <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
-                    <div style="display: flex; justify-content: space-between; width: 100%;">
-                        <span style="font-weight: 700; font-size: 16px;">👴 Senior Citizen Mode</span>
-                        <span class="badge low">ENFORCED</span>
-                    </div>
-                    <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
-                        Enforced financial blocking & enlarged warning alerts active.
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- VIEW 7: DIGITAL SAFETY SCORE -->
-        <div id="view-safety-score" class="workspace-view">
-            <h2>🛡️ Digital Safety Score Breakdown</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 20px;">Comprehensive digital health metrics across 4 security dimensions.</p>
-
-            <div class="daily-brief-hero" style="margin-bottom: 24px;">
-                <div>
-                    <h1 style="color: var(--accent-green);">87 / 100</h1>
-                    <p style="color: var(--text-primary); font-weight: 600;">Good Digital Protection Level</p>
-                </div>
-                <div style="font-size: 12px; color: var(--text-muted); text-align: right;">
-                    Product Health Metric • Local Integrity Verification Active
-                </div>
-            </div>
-
-            <div class="card-panel">
-                <div style="margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
-                        <span>🔐 Privacy Protection</span>
-                        <span>91 / 100</span>
-                    </div>
-                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 91%;"></div></div>
-                </div>
-
-                <div style="margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
-                        <span>🚨 Scam & Coercion Defense</span>
-                        <span>88 / 100</span>
-                    </div>
-                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 88%;"></div></div>
-                </div>
-
-                <div style="margin-bottom: 16px;">
-                    <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
-                        <span>📰 Content Integrity & Truth Engine</span>
-                        <span>95 / 100</span>
-                    </div>
-                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 95%;"></div></div>
-                </div>
-
-                <div>
-                    <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
-                        <span>📱 Digital Habits & Permissions</span>
-                        <span>76 / 100</span>
-                    </div>
-                    <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 76%;"></div></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- VIEW 8: AI SAATHI CHAT WORKSPACE -->
-        <div id="view-saathi" class="workspace-view">
-            <div class="chat-container">
-                <!-- CHAT HEADER BAR -->
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border-color); background: var(--bg-sidebar);">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-weight: 700; font-size: 15px;">🤖 AI Saathi Assistant</span>
-                        <span id="chat-conv-badge" class="badge low" style="font-size: 10px; font-weight: 600;">Session: Active</span>
+                        <h2 data-i18n="mail_shield_title">📧 Protected Mail Shield</h2>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+                            Real-time Gmail & inbox protection. Evaluates incoming mail with Trust Firewall to classify as Safe vs Spam/Phishing.
+                        </p>
                     </div>
                     <div style="display: flex; gap: 8px;">
-                        <button class="quick-btn" onclick="startNewConversation()" title="Start New Conversation">➕ New Chat</button>
-                        <button class="quick-btn" onclick="clearCurrentConversation()" title="Clear Current Chat">🗑️ Clear Chat</button>
+                        <button class="quick-btn" onclick="syncLiveGmail()">⚡ Sync Live Gmail</button>
+                        <button class="quick-btn" data-i18n="mail_shield_refresh" onclick="refreshInbox()">🔄 Refresh Inbox</button>
                     </div>
                 </div>
 
-                <!-- CHAT LOG -->
-                <div class="chat-log" id="chat-log">
-                    <div class="msg-bubble saathi">
-                        <strong>Namaste! I am your AI Saathi 🙏</strong><br>
-                        Main aapki digital safety, inbox management aur scam detection me madad karta hoon.<br>
-                        Ask me: <em>"Is this message safe?"</em>, <em>"What is phishing?"</em>, or paste any suspicious text.
+                <!-- LIVE GMAIL CONNECTION STATUS CARD -->
+                <div class="stat-card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, rgba(239, 68, 68, 0.05), rgba(124, 58, 237, 0.05)); border: 1px solid rgba(239, 68, 68, 0.25); flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                            <span style="font-size: 20px;">📧</span>
+                            <span style="font-weight: 700; font-size: 14.5px;" id="gmail-status-title">Live Gmail Protection (IMAP)</span>
+                            <span id="gmail-active-badge" class="badge" style="background: rgba(100, 116, 139, 0.2); color: var(--text-muted); font-size: 10.5px;">SANDBOX DEMO MODE</span>
+                        </div>
+                        <div style="font-size: 12.5px; color: var(--text-secondary);" id="gmail-account-desc">
+                            Connect your Gmail with a 16-character Google App Password to filter all incoming emails into Spam/Phishing and Safe in real time.
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button class="btn-primary" id="btn-connect-gmail" onclick="openGmailModal()" style="font-size: 12px; padding: 8px 16px;">🔑 Connect Real Gmail</button>
+                        <button class="quick-btn" id="btn-sync-gmail" onclick="syncLiveGmail()" style="font-size: 12px; padding: 8px 16px; display: none;">⚡ Sync Now</button>
+                        <button class="quick-btn" id="btn-disconnect-gmail" onclick="disconnectLiveGmail()" style="font-size: 12px; padding: 8px 14px; display: none; color: var(--accent-rose); border-color: rgba(239, 68, 68, 0.3);">Disconnect</button>
                     </div>
                 </div>
 
-                <!-- TYPING / THINKING INDICATOR -->
-                <div id="typing-indicator" style="display: none; padding: 8px 20px; font-size: 12px; color: var(--accent-cyan); font-weight: 600;">
-                    🤖 AI Saathi is analyzing & verifying...
+                <div class="quick-actions-bar">
+                    <button class="quick-btn active" data-i18n="mail_shield_all" onclick="filterInboxCategory('ALL')">All Messages</button>
+                    <button class="quick-btn" data-i18n="mail_shield_high" onclick="filterInboxCategory('HIGH')">🔴 High Risk</button>
+                    <button class="quick-btn" data-i18n="mail_shield_caution" onclick="filterInboxCategory('CAUTION')">🟡 Reviews</button>
+                    <button class="quick-btn" data-i18n="mail_shield_low" onclick="filterInboxCategory('LOW')">🟢 Handled</button>
                 </div>
 
-                <!-- CHAT INPUT BAR -->
-                <div class="chat-input-bar" style="align-items: flex-end;">
-                    <textarea class="chat-input" id="chat-input-text" rows="2" placeholder="Ask your AI Saathi... (Press Enter to send, Shift+Enter for new line)" style="resize: none; font-family: inherit;" onkeydown="handleChatKeyPress(event)"></textarea>
-                    <button class="btn-send" id="btn-chat-send" style="height: 48px;" onclick="sendChatMessage()">Send</button>
+                <div id="inbox-cards-list"></div>
+            </div>
+
+            <!-- VIEW: UNIVERSAL LINK SHIELD (RED / YELLOW / GREEN TIMELINE) -->
+            <div id="view-link-shield" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>🔗 Universal Link Shield & Audit Timeline</h2>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+                            Monitors all links clicked across WhatsApp, Telegram, Chrome, and SMS. Evaluates domain trust and displays a live chronological timeline categorized by Red, Yellow, Green status.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="quick-btn" onclick="loadLinkHistory()">🔄 Refresh Timeline</button>
+                        <button class="quick-btn" onclick="clearLinkHistory()" style="color: var(--accent-rose); border-color: rgba(239, 68, 68, 0.3);">🗑️ Clear Log</button>
+                    </div>
+                </div>
+
+                <!-- LINK SHIELD STATS -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan);">🔗</div>
+                        <div>
+                            <div class="stat-val" id="link-stat-total">0</div>
+                            <div class="stat-lbl">Total Links Clicked</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon red">🔴</div>
+                        <div>
+                            <div class="stat-val" id="link-stat-red">0</div>
+                            <div class="stat-lbl">Threat Links (Red)</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon yellow">🟡</div>
+                        <div>
+                            <div class="stat-val" id="link-stat-yellow">0</div>
+                            <div class="stat-lbl">Caution Links (Yellow)</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">🟢</div>
+                        <div>
+                            <div class="stat-val" id="link-stat-green">0</div>
+                            <div class="stat-lbl">Safe Links (Green)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REAL-TIME LINK INSPECTOR SIMULATOR -->
+                <div class="stat-card" style="flex-direction: column; align-items: stretch; margin-bottom: 24px; padding: 20px; border-color: rgba(0, 240, 255, 0.25);">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <span style="font-size: 18px;">🛡️</span>
+                        <div style="font-weight: 700; font-size: 15px;">Universal Link Inspector (Device Watchdog)</div>
+                        <span class="app-chip" style="margin-left: auto;">Background Accessibility Service Active</span>
+                    </div>
+                    <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 14px;">
+                        Test any URL to simulate how VeristasOS intercepts clicks across external apps before opening them in the browser.
+                    </p>
+                    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                        <input type="text" id="link-check-input" class="search-input" style="flex: 1; min-width: 260px;" placeholder="Enter or paste URL (e.g., http://sbi-kyc-pan-update.top/login)">
+                        <select id="link-check-app" class="select-lang" style="width: auto; padding: 10px 14px;">
+                            <option value="WhatsApp">💬 WhatsApp</option>
+                            <option value="Telegram">✈️ Telegram</option>
+                            <option value="Chrome">🌐 Chrome</option>
+                            <option value="SMS">📩 SMS</option>
+                            <option value="Instagram">📷 Instagram</option>
+                        </select>
+                        <button class="btn-primary" onclick="submitCheckLink()" style="padding: 10px 20px;">Inspect & Audit Link</button>
+                    </div>
+                    <!-- Sample quick test links -->
+                    <div style="display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap;">
+                        <span style="font-size: 11px; color: var(--text-muted);">Quick Test Presets:</span>
+                        <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setLinkInput('http://sbi-kyc-update-login.com/verify-pan', 'SMS')">🔴 SBI Phishing SMS</button>
+                        <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setLinkInput('https://bit.ly/claim-5000-diwali-gift', 'WhatsApp')">🟡 Bitly Shortener</button>
+                        <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setLinkInput('https://en.wikipedia.org/wiki/Computer_security', 'Chrome')">🟢 Wikipedia Safe</button>
+                    </div>
+                </div>
+
+                <!-- TIMELINE FILTER TABS -->
+                <div class="quick-actions-bar">
+                    <button class="quick-btn active" id="btn-link-filter-all" onclick="filterLinkTimeline('ALL')">All Clicked Links</button>
+                    <button class="quick-btn" id="btn-link-filter-red" onclick="filterLinkTimeline('RED')">🔴 Threat Links (Red)</button>
+                    <button class="quick-btn" id="btn-link-filter-yellow" onclick="filterLinkTimeline('YELLOW')">🟡 Caution Links (Yellow)</button>
+                    <button class="quick-btn" id="btn-link-filter-green" onclick="filterLinkTimeline('GREEN')">🟢 Safe Links (Green)</button>
+                </div>
+
+                <!-- TIMELINE CARDS CONTAINER -->
+                <div id="link-timeline-list" style="margin-top: 12px;"></div>
+            </div>
+
+            <!-- VIEW: OUTER-SOURCE DOWNLOAD GUARD -->
+            <div id="view-downloads" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>💾 Outer-Source Download Guard</h2>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+                            Background watchdog that intercepts APKs and files downloaded outside Google Play Store. Analyzes permissions, origins, and issues Warning or Free to Download clearance.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="quick-btn" onclick="loadDownloadHistory()">🔄 Refresh Downloads</button>
+                        <button class="quick-btn" onclick="clearDownloadHistory()" style="color: var(--accent-rose); border-color: rgba(239, 68, 68, 0.3);">🗑️ Clear Log</button>
+                    </div>
+                </div>
+
+                <!-- DOWNLOAD STATS -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(124, 58, 237, 0.15); color: var(--accent-violet);">📦</div>
+                        <div>
+                            <div class="stat-val" id="dl-stat-total">0</div>
+                            <div class="stat-lbl">Total Interceptions</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon red">🛑</div>
+                        <div>
+                            <div class="stat-val" id="dl-stat-blocked">0</div>
+                            <div class="stat-lbl">Warnings / Blocked</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">✅</div>
+                        <div>
+                            <div class="stat-val" id="dl-stat-free">0</div>
+                            <div class="stat-lbl">Free to Download</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon yellow">⚠️</div>
+                        <div>
+                            <div class="stat-val" id="dl-stat-perms">0</div>
+                            <div class="stat-lbl">Intrusive Permissions</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SIMULATE / INSPECT DOWNLOAD -->
+                <div class="stat-card" style="flex-direction: column; align-items: stretch; margin-bottom: 24px; padding: 20px; border-color: rgba(124, 58, 237, 0.3);">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <span style="font-size: 18px;">🔍</span>
+                        <div style="font-weight: 700; font-size: 15px;">Simulate & Inspect Outer-Source File Download</div>
+                        <span class="badge" style="background: rgba(239, 68, 68, 0.15); color: var(--accent-rose); margin-left: auto;">OUTER-SOURCE INTERCEPTOR</span>
+                    </div>
+                    <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 14px;">
+                        When a download begins outside Google Play Store, VeristasOS inspects the file before allowing installation.
+                    </p>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                        <div>
+                            <label style="font-size: 11.5px; color: var(--text-muted); display: block; margin-bottom: 4px;">File Name / Package:</label>
+                            <input type="text" id="dl-input-name" class="search-input" style="width: 100%;" placeholder="e.g., YONO_SBI_QuickUpdate.apk">
+                        </div>
+                        <div>
+                            <label style="font-size: 11.5px; color: var(--text-muted); display: block; margin-bottom: 4px;">Download Source URL:</label>
+                            <input type="text" id="dl-input-url" class="search-input" style="width: 100%;" placeholder="e.g., http://sbi-banking-support.top/dl/app.apk">
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;">
+                        <div>
+                            <label style="font-size: 11.5px; color: var(--text-muted); display: block; margin-bottom: 4px;">Origin Type:</label>
+                            <select id="dl-input-source-type" class="select-lang" style="padding: 8px 12px;">
+                                <option value="OUTER_SOURCE">🌐 OUTER SOURCE (Third-Party / Browser / Telegram)</option>
+                                <option value="PLAY_STORE">🛍️ GOOGLE PLAY STORE (Official)</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="font-size: 11.5px; color: var(--text-muted); display: block; margin-bottom: 4px;">Android Permissions Requested by APK:</label>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px;">
+                                <label style="display: flex; align-items: center; gap: 4px;"><input type="checkbox" id="perm-read-sms" value="android.permission.READ_SMS" checked> Read SMS</label>
+                                <label style="display: flex; align-items: center; gap: 4px;"><input type="checkbox" id="perm-recv-sms" value="android.permission.RECEIVE_SMS" checked> Receive SMS (OTP)</label>
+                                <label style="display: flex; align-items: center; gap: 4px;"><input type="checkbox" id="perm-overlay" value="android.permission.SYSTEM_ALERT_WINDOW" checked> Screen Overlay</label>
+                                <label style="display: flex; align-items: center; gap: 4px;"><input type="checkbox" id="perm-install" value="android.permission.REQUEST_INSTALL_PACKAGES"> Install Packages</label>
+                                <label style="display: flex; align-items: center; gap: 4px;"><input type="checkbox" id="perm-access" value="android.permission.BIND_ACCESSIBILITY_SERVICE"> Accessibility</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button class="quick-btn" style="padding: 5px 10px; font-size: 11px;" onclick="setDownloadPreset('trojan')">🚨 Preset: SBI Trojan APK</button>
+                            <button class="quick-btn" style="padding: 5px 10px; font-size: 11px;" onclick="setDownloadPreset('mod')">⚠️ Preset: WhatsApp Mod Spyware</button>
+                            <button class="quick-btn" style="padding: 5px 10px; font-size: 11px;" onclick="setDownloadPreset('clean')">🟢 Preset: Clean PDF Document</button>
+                        </div>
+                        <button class="btn-primary" onclick="submitInspectDownload()" style="padding: 10px 24px;">Inspect File & Verdict</button>
+                    </div>
+                </div>
+
+                <!-- DOWNLOAD AUDIT LOG -->
+                <div style="font-size: 14px; font-weight: 700; margin-bottom: 12px;">📋 Intercepted Download Log</div>
+                <div id="download-history-list"></div>
+            </div>
+
+            <!-- VIEW: DEVICE MESSAGES & SMS SCANNER -->
+            <div id="view-device-messages" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <h2>💬 Device Messages & SMS Security Scanner</h2>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+                            Inspects all phone messages with read permission. Automatically evaluates SMS, OTPs, and notification feeds to show which messages are secure and which are threats.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="quick-btn" onclick="loadDeviceMessages()">🔄 Refresh Messages</button>
+                        <button class="quick-btn" onclick="clearDeviceMessages()" style="color: var(--accent-rose); border-color: rgba(239, 68, 68, 0.3);">🗑️ Clear Messages</button>
+                    </div>
+                </div>
+
+                <!-- PERMISSION STATUS BAR -->
+                <div class="stat-card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3); flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 22px;">🛡️</span>
+                        <div>
+                            <div style="font-weight: 700; font-size: 13.5px; color: var(--accent-green);" id="sms-permission-status-title">SMS & Notification Read Permission: GRANTED</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">VeristasOS actively monitors incoming text communications to protect your bank accounts and identity.</div>
+                        </div>
+                    </div>
+                    <button class="quick-btn" onclick="openMobileSetupModal()" style="font-size: 12px; padding: 6px 14px;">Manage Permissions</button>
+                </div>
+
+                <!-- MESSAGE SCANNER STATS -->
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan);">💬</div>
+                        <div>
+                            <div class="stat-val" id="msg-stat-total">0</div>
+                            <div class="stat-lbl">Total Scanned</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon green">🟢</div>
+                        <div>
+                            <div class="stat-val" id="msg-stat-secure">0</div>
+                            <div class="stat-lbl">Secure Messages</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon red">🔴</div>
+                        <div>
+                            <div class="stat-val" id="msg-stat-insecure">0</div>
+                            <div class="stat-lbl">Insecure / Threats</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon yellow">🛡️</div>
+                        <div>
+                            <div class="stat-val" id="msg-stat-score">100%</div>
+                            <div class="stat-lbl">Device Protection Score</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SCAN NEW MESSAGE SIMULATOR -->
+                <div class="stat-card" style="flex-direction: column; align-items: stretch; margin-bottom: 24px; padding: 20px;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <span style="font-size: 18px;">📱</span>
+                        <div style="font-weight: 700; font-size: 15px;">Live Message Security Inspector</div>
+                    </div>
+                    <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 12px;">
+                        Analyze an SMS, WhatsApp text, or notification in real-time with Laya System 1 threat engine.
+                    </p>
+                    <div style="display: grid; grid-template-columns: 220px 1fr 140px; gap: 10px; margin-bottom: 12px;">
+                        <input type="text" id="msg-input-sender" class="search-input" placeholder="Sender (e.g. +919876543210 or VK-SBIINB)">
+                        <input type="text" id="msg-input-body" class="search-input" placeholder="Message content to analyze...">
+                        <select id="msg-input-app" class="select-lang" style="padding: 10px;">
+                            <option value="SMS">📩 SMS</option>
+                            <option value="WhatsApp">💬 WhatsApp</option>
+                            <option value="Telegram">✈️ Telegram</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                            <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setMessagePreset('electricity')">🚨 Electricity Bill Cut Scam</button>
+                            <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setMessagePreset('sbi_kyc')">🔴 SBI Account Block Fraud</button>
+                            <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setMessagePreset('bank_legit')">🟢 Genuine HDFC Bank Debit</button>
+                            <button class="quick-btn" style="padding: 4px 10px; font-size: 11px;" onclick="setMessagePreset('google_otp')">🟢 Official Google 2FA OTP</button>
+                        </div>
+                        <button class="btn-primary" onclick="submitAnalyzeMessage()" style="padding: 10px 20px;">Scan Message</button>
+                    </div>
+                </div>
+
+                <!-- FILTER BAR -->
+                <div class="quick-actions-bar">
+                    <button class="quick-btn active" id="btn-msg-filter-all" onclick="filterDeviceMessages('ALL')">All Messages</button>
+                    <button class="quick-btn" id="btn-msg-filter-secure" onclick="filterDeviceMessages('SECURE')">🟢 Secure Messages</button>
+                    <button class="quick-btn" id="btn-msg-filter-insecure" onclick="filterDeviceMessages('INSECURE')">🔴 Insecure / Threat Messages</button>
+                    <button class="quick-btn" id="btn-msg-filter-caution" onclick="filterDeviceMessages('CAUTION')">🟡 Caution Messages</button>
+                </div>
+
+                <!-- SCANNED MESSAGES LIST -->
+                <div id="device-messages-list"></div>
+            </div>
+
+            <!-- VIEW 6: FAMILY SAFETY DASHBOARD -->
+            <div id="view-family" class="workspace-view">
+                <h2 data-i18n="family_title">👨‍👩‍👧 Family Safety Dashboard</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 20px;" data-i18n="family_sub">Safety monitoring across family profiles.</p>
+
+                <div class="stats-grid">
+                    <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span style="font-weight: 700; font-size: 16px;" data-i18n="family_dad_title">👨 Dad</span>
+                            <span class="badge critical" data-i18n="family_dad_badge">1 SCAM DETECTED</span>
+                        </div>
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;" data-i18n="family_dad_desc">
+                            KYC expiry scam email blocked automatically by Trust Firewall.
+                        </div>
+                    </div>
+
+                    <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span style="font-weight: 700; font-size: 16px;" data-i18n="family_mom_title">👩 Mom</span>
+                            <span class="badge low" data-i18n="family_mom_badge">SAFE</span>
+                        </div>
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;" data-i18n="family_mom_desc">
+                            No critical threats or sensitive data leaks detected.
+                        </div>
+                    </div>
+
+                    <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span style="font-weight: 700; font-size: 16px;" data-i18n="family_child_title">👨‍🎓 Child / Teen</span>
+                            <span class="badge caution" data-i18n="family_child_badge">2 MONITORED</span>
+                        </div>
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;" data-i18n="family_child_desc">
+                            2 social media link reviews completed safely.
+                        </div>
+                    </div>
+
+                    <div class="stat-card" style="flex-direction: column; align-items: flex-start;">
+                        <div style="display: flex; justify-content: space-between; width: 100%;">
+                            <span style="font-weight: 700; font-size: 16px;" data-i18n="family_senior_title">👴 Senior Citizen Mode</span>
+                            <span class="badge low" data-i18n="family_senior_badge">ENFORCED</span>
+                        </div>
+                        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;" data-i18n="family_senior_desc">
+                            Enforced financial blocking & enlarged warning alerts active.
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- VIEW 9: PERMISSIONS & USER PROFILE SETTINGS -->
-        <div id="view-permissions" class="workspace-view">
-            <h2>⚙️ User Policy, Profile & Permissions</h2>
-            <p style="color: var(--text-secondary); margin-bottom: 20px;">Configure AI Saathi execution control rules and update your user profile.</p>
+            <!-- VIEW 7: DIGITAL SAFETY SCORE -->
+            <div id="view-safety-score" class="workspace-view">
+                <h2 data-i18n="safety_score_view_title">🛡️ Digital Safety Score Breakdown</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 20px;" data-i18n="safety_score_view_sub">Comprehensive digital health metrics across 4 security dimensions.</p>
 
-            <!-- PROFILE SETTINGS CARD -->
-            <div class="card-panel" style="margin-bottom: 24px;">
-                <h3 style="font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">👤 User Profile</h3>
-                <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px;">Your Display Name:</label>
-                <div style="display: flex; gap: 10px; max-width: 450px;">
-                    <input type="text" id="profile-name-input" class="chat-input" placeholder="Enter your name (e.g. Rahul, Priya)">
-                    <button class="btn-send" onclick="saveProfileNameChanges()">Save Name</button>
+                <div class="daily-brief-hero" style="margin-bottom: 24px;">
+                    <div>
+                        <h1 class="safety-score-num" id="safety-score-breakdown-val" data-raw-num="87 / 100" style="color: var(--accent-green);">87 / 100</h1>
+                        <p style="color: var(--text-primary); font-weight: 600;" data-i18n="safety_level_good">Good Digital Protection Level</p>
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-muted); text-align: right;" data-i18n="safety_health_metric">
+                        Product Health Metric • Local Integrity Verification Active
+                    </div>
                 </div>
+
+                <div class="card-panel">
+                    <div style="margin-bottom: 16px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
+                            <span data-i18n="dim_privacy_protection">🔐 Privacy Protection</span>
+                            <span class="dimension-score-val" data-raw-num="91 / 100">91 / 100</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" style="width: 91%;"></div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
+                            <span data-i18n="dim_scam_defense">🚨 Scam & Coercion Defense</span>
+                            <span class="dimension-score-val" data-raw-num="88 / 100">88 / 100</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" style="width: 88%;"></div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
+                            <span data-i18n="dim_content_integrity">📰 Content Integrity & Truth Engine</span>
+                            <span class="dimension-score-val" data-raw-num="95 / 100">95 / 100</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" style="width: 95%;"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 13px;">
+                            <span data-i18n="dim_digital_habits">📱 Digital Habits & Permissions</span>
+                            <span class="dimension-score-val" data-raw-num="76 / 100">76 / 100</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" style="width: 76%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 8: AI SAATHI CHAT WORKSPACE -->
+            <div id="view-saathi" class="workspace-view">
+                <div class="chat-container">
+                    <!-- CHAT HEADER BAR -->
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--border-color); background: var(--bg-sidebar);">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span style="font-weight: 700; font-size: 15px;" data-i18n="chat_title">🤖 AI Saathi Assistant</span>
+                            <span id="chat-conv-badge" class="badge low"
+                                style="font-size: 10px; font-weight: 600;" data-i18n="session_active">Session: Active</span>
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <button id="btn-chat-new" class="quick-btn" onclick="startNewConversation()" title="Start New Conversation" data-i18n="btn_new_chat">➕ New Chat</button>
+                            <button id="btn-chat-history" class="quick-btn" onclick="openChatHistoryModal()" title="View Chat History" data-i18n="btn_chat_history">💬 Chat History</button>
+                        </div>
+                    </div>
+
+                    <!-- CHAT LOG -->
+                    <div class="chat-log" id="chat-log">
+                        <div class="msg-bubble saathi" data-initial-greeting="true">
+                            <strong>Namaste! I am your AI Saathi 🙏</strong><br>
+                            Main aapki digital safety, inbox management aur scam detection me madad karta hoon.<br>
+                            Ask me: <em>"Is this message safe?"</em>, <em>"What is phishing?"</em>, or paste any suspicious text.
+                        </div>
+                    </div>
+
+                    <!-- TYPING / THINKING INDICATOR -->
+                    <div id="typing-indicator"
+                        style="display: none; padding: 8px 20px; font-size: 12px; color: var(--accent-cyan); font-weight: 600;"
+                        data-i18n="typing_indicator_text">
+                        🤖 AI Saathi is analyzing & verifying...
+                    </div>
+
+                    <!-- CHAT INPUT BAR -->
+                    <div class="chat-input-bar" style="align-items: flex-end;">
+                        <textarea class="chat-input" id="chat-input-text" rows="2"
+                            placeholder="Ask your AI Saathi... (Press Enter to send, Shift+Enter for new line)"
+                            data-i18n-placeholder="chat_placeholder"
+                            style="resize: none; font-family: inherit;"
+                            onkeydown="handleChatKeyPress(event)"></textarea>
+                        <button class="btn-send" id="btn-chat-send" style="height: 48px;" data-i18n="btn_send"
+                            onclick="sendChatMessage()">Send</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW 9: PERMISSIONS & USER PROFILE SETTINGS -->
+            <div id="view-permissions" class="workspace-view">
+                <h2 data-i18n="permissions_title">⚙️ User Policy, Profile & Permissions</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 20px;" data-i18n="permissions_sub">Configure AI Saathi execution control rules and update your user profile.</p>
+
+                <!-- PROFILE SETTINGS CARD -->
+                <div class="card-panel" style="margin-bottom: 24px;">
+                    <h3 style="font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;" data-i18n="user_profile">👤 User Profile</h3>
+                    <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px;" data-i18n="display_name_lbl">Your Display Name:</label>
+                    <div style="display: flex; gap: 10px; max-width: 450px;">
+                        <input type="text" id="profile-name-input" class="chat-input"
+                            placeholder="Enter your name (e.g. Rahul, Priya)" data-i18n-placeholder="profile_placeholder">
+                        <button class="btn-send" data-i18n="save_name_btn" onclick="saveProfileNameChanges()">Save Name</button>
+                    </div>
+                </div>
+
+                <div class="card-panel">
+                    <h3 style="font-size: 16px; margin-bottom: 16px;" data-i18n="action_rules_title">🛡️ Action Permission Rules</h3>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color);">
+                        <div>
+                            <div style="font-weight: 600;" data-i18n="rule_email_title">📧 Email Actions (Summarize, Reminders, Spam filter)</div>
+                            <div style="font-size: 12px; color: var(--text-muted);" data-i18n="rule_email_sub">Execution policy for routine inbox processing</div>
+                        </div>
+                        <select class="perm-select" id="perm-email-select"
+                            onchange="updatePolicySetting('email', this.value)">
+                            <option value="ALWAYS_ALLOW" data-i18n="opt_always_allow_auto">ALWAYS_ALLOW (Auto-Act)</option>
+                            <option value="ASK_FIRST" data-i18n="opt_ask_first_user">ASK_FIRST (User Confirmation)</option>
+                        </select>
+                    </div>
+
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color);">
+                        <div>
+                            <div style="font-weight: 600;" data-i18n="rule_finance_title">💰 Financial & Credentials (UPI, OTP, Passwords, PAN/Aadhaar)</div>
+                            <div style="font-size: 12px; color: var(--text-muted);" data-i18n="rule_finance_sub">Strict security rule for identity & banking transactions</div>
+                        </div>
+                        <select class="perm-select" id="perm-finance-select" disabled style="opacity: 0.7;">
+                            <option value="NEVER_ALLOW" data-i18n="opt_never_allow_blocked">NEVER_ALLOW (Strictly Blocked)</option>
+                        </select>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0;">
+                        <div>
+                            <div style="font-weight: 600;" data-i18n="rule_calendar_title">📅 Calendar & Meeting Scheduling</div>
+                            <div style="font-size: 12px; color: var(--text-muted);" data-i18n="rule_calendar_sub">Scheduling and reminder creation policy</div>
+                        </div>
+                        <select class="perm-select" id="perm-calendar-select"
+                            onchange="updatePolicySetting('calendar', this.value)">
+                            <option value="ASK_FIRST" data-i18n="opt_ask_before_adding">ASK_FIRST (Ask Before Adding)</option>
+                            <option value="ALWAYS_ALLOW" data-i18n="opt_always_allow_calendar">ALWAYS_ALLOW (Auto-Add)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- FIRST LAUNCH ONBOARDING MODAL -->
+    <div class="modal-overlay" id="onboarding-modal" style="display: none;">
+        <div class="modal-card" style="text-align: center; max-width: 480px; padding: 32px 24px; position: relative;">
+            <button class="btn-sidebar-toggle" style="position: absolute; top: 16px; right: 16px;"
+                onclick="closeOnboardingModal()" title="Close">✕</button>
+            <div class="brand-icon" style="margin: 0 auto 16px auto; width: 50px; height: 50px; font-size: 24px;">S
+            </div>
+            <h2 style="font-size: 22px; margin-bottom: 4px;" data-i18n="onboarding_title">VERISTASOS</h2>
+            <p style="color: var(--accent-cyan); font-weight: 700; font-size: 13px; margin-bottom: 20px;" data-i18n="onboarding_sub">Your AI Saathi
+            </p>
+            <p style="color: var(--text-secondary); font-size: 14.5px; margin-bottom: 24px; line-height: 1.5;" data-i18n="onboarding_desc">
+                Welcome! Let's set up your personal AI Saathi.<br>What should I call you?
+            </p>
+            <input type="text" id="onboarding-name-input" class="chat-input"
+                placeholder="Your name (e.g. Rahul, Priya, Alex)"
+                data-i18n-placeholder="onboarding_placeholder"
+                style="width: 100%; margin-bottom: 20px; text-align: center; font-size: 15px; height: 46px;"
+                onkeypress="if(event.key==='Enter') submitOnboardingName()">
+            <button class="btn-send" style="width: 100%; height: 46px; font-size: 15px;" data-i18n="onboarding_continue"
+                onclick="submitOnboardingName()">Continue →</button>
+        </div>
+    </div>
+
+    <!-- CHAT HISTORY MODAL -->
+    <div class="modal-overlay" id="chat-history-modal" style="display: none;">
+        <div class="modal-card chat-history-modal-card">
+            <!-- Modal Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 24px; border-bottom: 1px solid var(--border-color); background: var(--bg-sidebar);">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 22px;">💬</span>
+                    <div>
+                        <h3 style="margin: 0; font-size: 16px; font-weight: 700;" data-i18n="chat_history_title">Chat History</h3>
+                        <p style="margin: 0; font-size: 12px; color: var(--text-muted);" data-i18n="chat_history_sub">Previous conversations with AI Saathi</p>
+                    </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <button class="quick-btn" onclick="startNewConversationFromHistory()" style="font-size: 12px; padding: 6px 14px;" data-i18n="btn_new_chat">➕ New Chat</button>
+                    <button class="btn-sidebar-toggle" onclick="closeChatHistoryModal()" title="Close">✕</button>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div style="padding: 12px 24px; border-bottom: 1px solid var(--border-color); background: var(--bg-card); display: flex; gap: 10px; align-items: center;">
+                <input type="text" id="chat-history-search" class="chat-input" 
+                    placeholder="Search previous conversations..." 
+                    data-i18n-placeholder="search_chats_placeholder"
+                    style="flex: 1; height: 38px; font-size: 13.5px; padding: 0 14px;"
+                    oninput="filterChatHistoryList()">
+            </div>
+
+            <!-- Conversations List Scroll Area -->
+            <div id="chat-history-list" style="flex: 1; overflow-y: auto; padding: 16px 24px; display: flex; flex-direction: column; gap: 10px; min-height: 260px; max-height: 55vh;">
+                <!-- Dynamically populated via renderChatHistoryList() -->
+            </div>
+
+            <!-- Modal Footer -->
+            <div style="padding: 12px 24px; border-top: 1px solid var(--border-color); background: var(--bg-sidebar); display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted);">
+                <span id="chat-history-status-count">Loading conversations...</span>
+                <button class="quick-btn" onclick="refreshChatHistoryList()" style="font-size: 11px; padding: 4px 10px;">🔄 Refresh</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REAL GMAIL CONNECT MODAL -->
+    <div class="modal-overlay" id="modal-gmail-connect" style="display: none;">
+        <div class="modal-card" style="max-width: 500px; padding: 26px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 24px;">📧</span>
+                    <h3 style="margin: 0; font-size: 17px; font-weight: 700;">Connect Real Gmail Inbox</h3>
+                </div>
+                <button class="btn-sidebar-toggle" onclick="closeGmailModal()">✕</button>
             </div>
             
-            <div class="card-panel">
-                <h3 style="font-size: 16px; margin-bottom: 16px;">🛡️ Action Permission Rules</h3>
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color);">
-                    <div>
-                        <div style="font-weight: 600;">📧 Email Actions (Summarize, Reminders, Spam filter)</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Execution policy for routine inbox processing</div>
-                    </div>
-                    <select class="perm-select" id="perm-email-select" onchange="updatePolicySetting('email', this.value)">
-                        <option value="ALWAYS_ALLOW">ALWAYS_ALLOW (Auto-Act)</option>
-                        <option value="ASK_FIRST">ASK_FIRST (User Confirmation)</option>
-                    </select>
-                </div>
+            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 18px;">
+                Connect via secure Google IMAP SSL (<code style="color: var(--accent-cyan);">imap.gmail.com:993</code>). VeristasOS scans incoming emails in real-time, categorizing them into <b>Safe</b> vs <b>Spam/Phishing</b> using Trust Firewall.
+            </p>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color);">
-                    <div>
-                        <div style="font-weight: 600;">💰 Financial & Credentials (UPI, OTP, Passwords, PAN/Aadhaar)</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Strict security rule for identity & banking transactions</div>
-                    </div>
-                    <select class="perm-select" id="perm-finance-select" disabled style="opacity: 0.7;">
-                        <option value="NEVER_ALLOW">NEVER_ALLOW (Strictly Blocked)</option>
-                    </select>
-                </div>
+            <div style="background: rgba(0, 240, 255, 0.06); border: 1px solid rgba(0, 240, 255, 0.25); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 18px; font-size: 12px; color: var(--text-secondary); line-height: 1.45;">
+                <b style="color: var(--accent-cyan);">💡 How to get a Google App Password:</b><br>
+                1. Enable 2-Step Verification in your Google Account.<br>
+                2. Visit <a href="https://myaccount.google.com/apppasswords" target="_blank" style="color: var(--accent-cyan); text-decoration: underline;">myaccount.google.com/apppasswords</a>.<br>
+                3. Create an app password for <i>VeristasOS</i> (generates 16 letters) and paste below.
+            </div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 0;">
-                    <div>
-                        <div style="font-weight: 600;">📅 Calendar & Meeting Scheduling</div>
-                        <div style="font-size: 12px; color: var(--text-muted);">Scheduling and reminder creation policy</div>
-                    </div>
-                    <select class="perm-select" id="perm-calendar-select" onchange="updatePolicySetting('calendar', this.value)">
-                        <option value="ASK_FIRST">ASK_FIRST (Ask Before Adding)</option>
-                        <option value="ALWAYS_ALLOW">ALWAYS_ALLOW (Auto-Add)</option>
-                    </select>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Gmail Address:</label>
+                    <input type="email" id="gmail-connect-email" class="search-input" style="width: 100%; height: 40px;" placeholder="e.g. yourname@gmail.com">
+                </div>
+                <div>
+                    <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">Google App Password (16 letters):</label>
+                    <input type="password" id="gmail-connect-password" class="search-input" style="width: 100%; height: 40px; letter-spacing: 2px;" placeholder="xxxx xxxx xxxx xxxx">
                 </div>
             </div>
+
+            <div id="gmail-connect-error" style="color: var(--accent-rose); font-size: 12px; margin-bottom: 14px; display: none;"></div>
+
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button class="quick-btn" onclick="closeGmailModal()">Cancel</button>
+                <button class="btn-primary" id="btn-submit-gmail-connect" onclick="submitGmailConnect()" style="padding: 10px 22px;">Connect & Sync Inbox</button>
+            </div>
         </div>
-    </main>
-</div>
-
-<!-- FIRST LAUNCH ONBOARDING MODAL -->
-<div class="modal-overlay" id="onboarding-modal" style="display: none;">
-    <div class="modal-card" style="text-align: center; max-width: 480px; padding: 32px 24px; position: relative;">
-        <button class="btn-sidebar-toggle" style="position: absolute; top: 16px; right: 16px;" onclick="closeOnboardingModal()" title="Close">✕</button>
-        <div class="brand-icon" style="margin: 0 auto 16px auto; width: 50px; height: 50px; font-size: 24px;">S</div>
-        <h2 style="font-size: 22px; margin-bottom: 4px;">VERISTASOS</h2>
-        <p style="color: var(--accent-cyan); font-weight: 700; font-size: 13px; margin-bottom: 20px;">Your AI Saathi</p>
-        <p style="color: var(--text-secondary); font-size: 14.5px; margin-bottom: 24px; line-height: 1.5;">
-            Welcome! Let's set up your personal AI Saathi.<br>What should I call you?
-        </p>
-        <input type="text" id="onboarding-name-input" class="chat-input" placeholder="Your name (e.g. Rahul, Priya, Alex)" style="width: 100%; margin-bottom: 20px; text-align: center; font-size: 15px; height: 46px;" onkeypress="if(event.key==='Enter') submitOnboardingName()">
-        <button class="btn-send" style="width: 100%; height: 46px; font-size: 15px;" onclick="submitOnboardingName()">Continue →</button>
     </div>
-</div>
 
-<!-- EMAIL DETAIL MODAL -->
-<div class="modal-overlay" id="email-modal">
-    <div class="modal-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-            <h3 id="modal-email-subject">Email Details</h3>
-            <button class="btn-sidebar-toggle" onclick="closeEmailModal()">✕</button>
+    <!-- MOBILE DEVICE PERMISSIONS SETUP MODAL -->
+    <div class="modal-overlay" id="modal-mobile-setup" style="display: none;">
+        <div class="modal-card" style="max-width: 540px; padding: 26px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <span style="font-size: 26px;">📱</span>
+                    <div>
+                        <h3 style="margin: 0; font-size: 17px; font-weight: 700;">Mobile Protection & Permissions</h3>
+                        <p style="margin: 0; font-size: 12px; color: var(--text-muted);">Real-time device guardian configuration</p>
+                    </div>
+                </div>
+                <button class="btn-sidebar-toggle" onclick="closeMobileSetupModal()">✕</button>
+            </div>
+
+            <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5;">
+                To safeguard your mobile device against SMS frauds, phishing links in chat apps, and rogue outer-source downloads, activate VeristasOS device permissions:
+            </p>
+
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px;">
+                <!-- Permission 1: SMS & Notifications -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;">
+                    <input type="checkbox" id="setup-perm-sms" checked style="margin-top: 3px; transform: scale(1.2);">
+                    <div>
+                        <div style="font-weight: 700; font-size: 13px;">📩 SMS & Notification Read Access</div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                            Reads incoming messages to instantly flag bank KYC fraud, fake electricity cuts, and OTP theft attempts.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Permission 2: Universal Link Shield -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;">
+                    <input type="checkbox" id="setup-perm-links" checked style="margin-top: 3px; transform: scale(1.2);">
+                    <div>
+                        <div style="font-weight: 700; font-size: 13px;">🔗 Universal Link Interception (Accessibility Service)</div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                            Intercepts links tapped in WhatsApp, Telegram, or Chrome before launch. Maintains Red, Yellow, Green timeline.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Permission 3: Outer-Source Download Guard -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;">
+                    <input type="checkbox" id="setup-perm-downloads" checked style="margin-top: 3px; transform: scale(1.2);">
+                    <div>
+                        <div style="font-weight: 700; font-size: 13px;">💾 Outer-Source Download Guard</div>
+                        <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                            Monitors downloads outside Google Play Store. Analyzes permissions and APK structure with Warning vs Free to Download clearance.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; color: var(--accent-green);">● Companion Android Native Service Supported</span>
+                <button class="btn-primary" onclick="saveMobilePermissions()" style="padding: 10px 22px;">Activate Mobile Defenses</button>
+            </div>
         </div>
-        <div id="modal-email-body" style="font-size: 14px; line-height: 1.6; color: var(--text-primary); margin-bottom: 20px;"></div>
-        <div id="modal-email-firewall"></div>
     </div>
-</div>
+    <div class="modal-overlay" id="email-modal">
+        <div class="modal-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h3 id="modal-email-subject" data-i18n="email_modal_default_title">Email Details</h3>
+                <button class="btn-sidebar-toggle" onclick="closeEmailModal()">✕</button>
+            </div>
+            <div id="modal-email-body"
+                style="font-size: 14px; line-height: 1.6; color: var(--text-primary); margin-bottom: 20px;"></div>
+            <div id="modal-email-firewall"></div>
+        </div>
+    </div>
 
-<!-- TOAST BANNER -->
-<div class="toast-banner" id="toast-banner"></div>
+    <!-- TOAST BANNER -->
+    <div class="toast-banner" id="toast-banner"></div>
 
-<script src="i18n.js"></script>
-<script src="app.js"></script>
+    <script>
+        // Direct inline handlers ensuring Chat History works instantly without cache issues
+        function openChatHistoryModal() {
+            const modal = document.getElementById("chat-history-modal");
+            if (modal) {
+                modal.style.setProperty("display", "flex", "important");
+                modal.classList.add("open");
+            }
+            if (typeof loadChatHistoryList === "function") {
+                loadChatHistoryList();
+            }
+        }
+        function closeChatHistoryModal() {
+            const modal = document.getElementById("chat-history-modal");
+            if (modal) {
+                modal.style.setProperty("display", "none", "important");
+                modal.classList.remove("open");
+            }
+        }
+        function openMobileSetupModal() {
+            const m = document.getElementById("modal-mobile-setup");
+            if (m) { m.style.setProperty("display", "flex", "important"); }
+        }
+        function closeMobileSetupModal() {
+            const m = document.getElementById("modal-mobile-setup");
+            if (m) { m.style.setProperty("display", "none", "important"); }
+        }
+        function openGmailModal() {
+            const m = document.getElementById("modal-gmail-connect");
+            if (m) { m.style.setProperty("display", "flex", "important"); }
+        }
+        function closeGmailModal() {
+            const m = document.getElementById("modal-gmail-connect");
+            if (m) { m.style.setProperty("display", "none", "important"); }
+        }
+    </script>
+    <script src="i18n.js?v=3.0"></script>
+    <script src="app.js?v=3.0"></script>
 </body>
+
 </html>
