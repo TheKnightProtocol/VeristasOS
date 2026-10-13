@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 from contextlib import asynccontextmanager
@@ -71,6 +72,8 @@ APP_VERSION = "1.0.0"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_INDEX = PROJECT_ROOT / "frontend" / "index.html"
+
+logger = logging.getLogger("veristasos.main")
 
 
 # ============================================================
