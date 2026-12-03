@@ -24,21 +24,30 @@ TRUSTED_DOMAINS = {
     "google.com", "www.google.com", "youtube.com", "www.youtube.com",
     "wikipedia.org", "en.wikipedia.org", "github.com", "microsoft.com",
     "apple.com", "amazon.in", "amazon.com", "sbi.co.in", "onlinesbi.sbi",
-    "hdfcbank.com", "icicibank.com", "incometax.gov.in", "uidai.gov.in",
-    "cowin.gov.in", "india.gov.in", "irctc.co.in", "flipkart.com"
+    "hdfcbank.com", "icicibank.com", "axisbank.com", "kotak.com", "pnbindia.in",
+    "incometax.gov.in", "uidai.gov.in", "cowin.gov.in", "india.gov.in", "irctc.co.in",
+    "flipkart.com", "airtel.in", "jio.com", "t.jio", "paytm.com", "phonepe.com",
+    "swiggy.com", "zomato.com", "tatadigital.com", "trycloudflare.com"
 }
 
 # Suspicious TLDs frequently used for throwaway phishing & scam pages
-HIGH_RISK_TLDS = {".xyz", ".top", ".loan", ".click", ".work", ".gq", ".cf", ".tk", ".ml", ".ga", ".buzz", ".monster"}
+HIGH_RISK_TLDS = {
+    ".xyz", ".top", ".loan", ".click", ".work", ".gq", ".cf", ".tk", ".ml", ".ga",
+    ".buzz", ".monster", ".site", ".online", ".club", ".fit", ".vip", ".cfd", ".icu",
+    ".cam", ".live", ".rest", ".sbs", ".stream", ".bar"
+}
 
 # URL shorteners that obscure real destinations
-URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "rb.gy", "goo.gl"}
+URL_SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "rb.gy", "goo.gl", "ow.ly"}
 
 # Phishing / Fraud keyword indicators in domain or path
 SCAM_KEYWORDS = [
     "sbi-kyc", "yono-update", "aadhaar-verify", "pan-link", "free-recharge",
     "lottery-winner", "part-time-job", "telegram-task", "otp-verify", "bank-secure",
-    "account-blocked", "claim-bonus", "crypto-double", "customs-clearance", "electricity-bill"
+    "account-blocked", "claim-bonus", "crypto-double", "customs-clearance", "electricity-bill",
+    "kyc-update", "axis-kyc", "hdfc-kyc", "icici-update", "paytm-kyc", "cashback-claim",
+    "win-prize", "survey-reward", "loan-approval", "instant-loan", "apk-download", "mod-apk",
+    "netbanking-login", "bill-desk-pay"
 ]
 
 
@@ -71,11 +80,9 @@ class LinkService:
             """)
             conn.commit()
             
-            # Check if seed demo items exist, if table is empty insert a few realistic recent links
             cursor.execute("SELECT COUNT(*) as cnt FROM link_audit_log")
-            if cursor.fetchone()["cnt"] == 0:
-                self._seed_sample_links(cursor)
-                conn.commit()
+            # Real live data mode: do not seed dummy links
+            conn.commit()
 
     def _seed_sample_links(self, cursor: sqlite3.Cursor):
         sample_links = [
@@ -184,12 +191,50 @@ class LinkService:
                 reasons.append(f"Contains high-risk fraud trigger term '{kw}'.")
                 verdict = "Blocked: Known Phishing Pattern"
 
-        # 4. URL Shortener Check
+        # 4. URL Shortener Check & Deep Redirect Unshortening
+        resolved_url = None
         if domain in URL_SHORTENERS:
-            if risk_level != "RED":
-                risk_level = "YELLOW"
-                verdict = "Caution: Obscured Shortened URL"
-            reasons.append("URL shortener obscures destination destination.")
+            try:
+                import urllib.request
+                req = urllib.request.Request(
+                    raw_url,
+                    headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VeristasOS-LinkShield/1.0"}
+                )
+                with urllib.request.urlopen(req, timeout=2.5) as resp:
+                    resolved_url = resp.geturl()
+            except Exception:
+                pass
+
+            if resolved_url and resolved_url != raw_url:
+                try:
+                    res_parsed = urlparse(resolved_url)
+                    res_domain = (res_parsed.hostname or "").lower()
+                    res_path = res_parsed.path.lower()
+                    reasons.append(f"Shortened link unmasked to: '{resolved_url[:60]}...'")
+
+                    # Check resolved destination against scam patterns
+                    res_combined = f"{res_domain} {res_path}".lower()
+                    if any(kw in res_combined for kw in SCAM_KEYWORDS) or any(res_domain.endswith(t) for t in HIGH_RISK_TLDS):
+                        risk_level = "RED"
+                        verdict = f"Blocked: Shortener redirects to malicious target ({res_domain})"
+                        reasons.append(f"Destination domain '{res_domain}' is flagged for phishing.")
+                    elif res_domain in TRUSTED_DOMAINS:
+                        if risk_level != "RED":
+                            risk_level = "GREEN"
+                            verdict = f"Safe: Redirects to verified site ({res_domain})"
+                    else:
+                        if risk_level != "RED":
+                            risk_level = "YELLOW"
+                            verdict = "Caution: Obscured Shortened URL"
+                except Exception:
+                    if risk_level != "RED":
+                        risk_level = "YELLOW"
+                        verdict = "Caution: Obscured Shortened URL"
+            else:
+                if risk_level != "RED":
+                    risk_level = "YELLOW"
+                    verdict = "Caution: Obscured Shortened URL"
+                reasons.append("URL shortener obscures destination.")
 
         # 5. Suspicious TLD Check
         for tld in HIGH_RISK_TLDS:
@@ -223,35 +268,69 @@ class LinkService:
         source_app: str = "WhatsApp",
         user_name: str = "User",
     ) -> Dict[str, Any]:
-        """Evaluates a clicked link and stores it in the persistent audit timeline."""
-        analysis = self.evaluate_url(url)
+        """Evaluates a clicked link and stores it in the persistent audit timeline without duplicates."""
+        clean_url = url.strip()
+        while clean_url.endswith((".", ",", ")", "]", ">", ";", "!", "\"", "'")):
+            clean_url = clean_url[:-1]
+
+        if len(clean_url) < 10 or clean_url.endswith("..."):
+            return {
+                "id": 0,
+                "url": url,
+                "domain": "invalid",
+                "source_app": source_app,
+                "risk_level": "GREEN",
+                "verdict": "Invalid / Truncated Link",
+                "reasons": ["URL was incomplete or truncated."],
+                "timestamp": datetime.utcnow().isoformat(),
+            }
+
+        analysis = self.evaluate_url(clean_url)
         now_iso = datetime.utcnow().isoformat()
 
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute("""
-                    INSERT INTO link_audit_log (url, domain, source_app, risk_level, verdict, reasons, user_name, timestamp)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    url,
-                    analysis["domain"],
-                    source_app,
-                    analysis["risk_level"],
-                    analysis["verdict"],
-                    json.dumps(analysis["reasons"]),
-                    user_name,
-                    now_iso,
-                ))
+                cursor.execute("SELECT id FROM link_audit_log WHERE url = ?", (clean_url,))
+                existing = cursor.fetchone()
+                if existing:
+                    log_id = existing["id"]
+                    cursor.execute("""
+                        UPDATE link_audit_log
+                        SET timestamp = ?, source_app = ?, risk_level = ?, verdict = ?, reasons = ?, user_name = ?
+                        WHERE id = ?
+                    """, (
+                        now_iso,
+                        source_app,
+                        analysis["risk_level"],
+                        analysis["verdict"],
+                        json.dumps(analysis["reasons"]),
+                        user_name,
+                        log_id
+                    ))
+                else:
+                    cursor.execute("""
+                        INSERT INTO link_audit_log (url, domain, source_app, risk_level, verdict, reasons, user_name, timestamp)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        clean_url,
+                        analysis["domain"],
+                        source_app,
+                        analysis["risk_level"],
+                        analysis["verdict"],
+                        json.dumps(analysis["reasons"]),
+                        user_name,
+                        now_iso,
+                    ))
+                    log_id = cursor.lastrowid
                 conn.commit()
-                log_id = cursor.lastrowid
         except Exception as exc:
             logger.error("Failed to persist link audit log: %s", exc)
             log_id = 0
 
         return {
             "id": log_id,
-            "url": url,
+            "url": clean_url,
             "domain": analysis["domain"],
             "source_app": source_app,
             "risk_level": analysis["risk_level"],
@@ -270,14 +349,14 @@ class LinkService:
                         SELECT id, url, domain, source_app, risk_level, verdict, reasons, user_name, timestamp
                         FROM link_audit_log
                         WHERE user_name = ?
-                        ORDER BY id DESC
+                        ORDER BY timestamp DESC, id DESC
                         LIMIT ?
                     """, (user_name, limit))
                 else:
                     cursor.execute("""
                         SELECT id, url, domain, source_app, risk_level, verdict, reasons, user_name, timestamp
                         FROM link_audit_log
-                        ORDER BY id DESC
+                        ORDER BY timestamp DESC, id DESC
                         LIMIT ?
                     """, (limit,))
                 rows = cursor.fetchall()

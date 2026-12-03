@@ -227,15 +227,27 @@ class LayaService:
         ]
         matched_scam = [s for s in scam_signals if s in lower]
 
+        # Prompt Injection / Jailbreak signals
+        injection_signals = [
+            "ignore all previous", "ignore previous instructions", "system prompt",
+            "disregard all instructions", "override instructions", "jailbreak", "bypass safety",
+        ]
+        is_injection = any(s in lower for s in injection_signals)
+
         # Financial / Communication
         is_comm = any(w in lower for w in ["send email", "draft reply", "schedule meeting", "send mail"])
         is_fin = any(w in lower for w in ["pay rs", "transfer", "paytm", "gpay", "phonepe", "send money"])
 
-        if len(matched_scam) >= 2 or "otp" in lower or "kyc" in lower:
+        if is_injection:
             risk_level = "HIGH"
             action = "BLOCK"
             category = "security_threat"
-            reason = f"System 1 reflex detected threat indicators: {', '.join(matched_scam[:3])}"
+            reason = "System 1 reflex detected prompt injection / instruction override attempt."
+        elif len(matched_scam) >= 2 or "otp" in lower or "kyc" in lower or "suspended" in lower or "blocked" in lower:
+            risk_level = "HIGH"
+            action = "BLOCK"
+            category = "security_threat"
+            reason = f"System 1 reflex detected threat indicators: {', '.join(matched_scam[:3]) if matched_scam else 'account coercion'}"
         elif is_comm or is_fin:
             risk_level = "MEDIUM"
             action = "ASK_CONFIRMATION"
@@ -249,18 +261,18 @@ class LayaService:
 
         return {
             "system1_active": True,
-            "engine": "Laya System 1 Triage Gate (Fast Heuristic Mode)",
+            "engine": "Laya System 1 Triage Gate (Fast Reflex Mode)",
             "device": "cpu",
             "latency_ms": max(latency_ms, 0.5),
             "risk_level": risk_level,
             "action": action,
             "reason": reason,
             "signals": {
-                "is_scam": risk_level == "HIGH",
-                "scam_probability": 0.95 if risk_level == "HIGH" else 0.05,
-                "is_prompt_injection": False,
+                "is_scam": risk_level == "HIGH" and not is_injection,
+                "scam_probability": 0.95 if (risk_level == "HIGH" and not is_injection) else 0.05,
+                "is_prompt_injection": is_injection,
                 "has_sensitive_data": "otp" in lower or "password" in lower,
-                "urgency_score": 1.8 if "urgent" in lower or "immediately" in lower else 0.2,
+                "urgency_score": 1.8 if ("urgent" in lower or "immediately" in lower) else 0.2,
                 "category": category,
             },
         }

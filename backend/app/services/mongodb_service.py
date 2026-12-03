@@ -79,14 +79,28 @@ class MongoDBService:
             return False
 
         try:
+            # Resolve CA certificates for macOS TLS handshake compatibility with MongoDB Atlas
+            ca_file = None
+            try:
+                import certifi
+                ca_file = certifi.where()
+            except Exception:
+                pass
+
+            client_kwargs = {
+                "serverSelectionTimeoutMS": 3500,
+                "connectTimeoutMS": 3500,
+                "socketTimeoutMS": 5000,
+                "retryWrites": True,
+                "appname": "VeristasOS",
+            }
+            if ca_file:
+                client_kwargs["tlsCAFile"] = ca_file
+
             # 3.5s timeout prevents hanging during network/DNS issues
             self._client = MongoClient(
                 self._uri,
-                serverSelectionTimeoutMS=3500,
-                connectTimeoutMS=3500,
-                socketTimeoutMS=5000,
-                retryWrites=True,
-                appname="VeristasOS",
+                **client_kwargs,
             )
             # Verify connectivity with an admin ping
             self._client.admin.command("ping")

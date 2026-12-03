@@ -26,7 +26,11 @@ const TRANSLATIONS = {
     "nav_family": "Family",
     "nav_safety_score": "Safety Score",
     "nav_saathi": "AI Saathi Chat",
-    "nav_permissions": "Permissions",
+    "nav_saathi_short": "Saathi",
+    "nav_permissions": "Settings",
+    "nav_settings": "Settings",
+    "settings_title": "⚙️ Settings & System Controls",
+    "settings_sub": "Configure language, appearance, accessibility, mobile security guard and AI execution policies.",
     "hero_overview_desc": "Your digital safety overview. Protect. Understand. Act.",
     "digital_safety_score": "Digital Safety Score",
     "actions_needed": "Actions Needed (Blocked)",
@@ -192,6 +196,7 @@ const TRANSLATIONS = {
     "nav_family": "परिवार",
     "nav_safety_score": "सुरक्षा स्कोर",
     "nav_saathi": "एआई साथी चैट",
+    "nav_saathi_short": "साथी",
     "nav_permissions": "अनुमतियाँ",
     "hero_overview_desc": "आपका डिजिटल सुरक्षा अवलोकन। सुरक्षित रहें। समझें। कार्य करें।",
     "digital_safety_score": "डिजिटल सुरक्षा स्कोर",
@@ -3504,6 +3509,9 @@ function applyI18n(langName) {
         if (val) {
             val = localizeAcronyms(val, code);
             val = localizeDigits(val, code);
+            if (key === "chat_placeholder" && window.innerWidth <= 768) {
+                val = val.replace(/\s*\([^)]*\)/, "");
+            }
             el.setAttribute("placeholder", val);
         }
     });

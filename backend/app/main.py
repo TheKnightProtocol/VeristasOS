@@ -52,6 +52,7 @@ from app.models.schemas import (
     DownloadInspectRequest,
     DeviceMessageItem,
     DeviceMessagesSyncRequest,
+    DeviceEmailCheckRequest,
 )
 from app.services.action_router import action_router_instance
 from app.services.memory_service import memory_service_instance
@@ -311,6 +312,15 @@ def serve_style_css():
     if style_css_path.exists():
         return FileResponse(style_css_path, media_type="text/css", headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=404, detail="style.css not found")
+
+
+@app.get("/manifest.json", include_in_schema=False)
+def serve_manifest_json():
+    manifest_path = PROJECT_ROOT / "frontend" / "manifest.json"
+    if manifest_path.exists():
+        return FileResponse(manifest_path, media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
+    raise HTTPException(status_code=404, detail="manifest.json not found")
+
 
 
 @app.api_route("/download/VeristasOS_Mobile_Guard.apk", methods=["GET", "HEAD"], include_in_schema=False)
@@ -1174,7 +1184,8 @@ def sync_messages_endpoint(req: DeviceMessagesSyncRequest):
         messages_dicts = [m.model_dump() for m in req.messages]
         res = message_scanner_instance.sync_device_messages(
             messages_data=messages_dicts,
-            user_name=req.user_name or "User"
+            user_name=req.user_name or "User",
+            device_id=req.device_id
         )
         return res
     except Exception as exc:
@@ -1196,31 +1207,71 @@ def analyze_single_message_endpoint(req: DeviceMessageItem):
 
 
 @app.get("/api/device/messages")
-def get_device_messages_endpoint(status: Optional[str] = None, limit: int = 100):
-    """Returns scanned device messages, optionally filtered by status ('SECURE', 'INSECURE', 'CAUTION')."""
+def get_device_messages_endpoint(status: Optional[str] = None, limit: int = 100, device_id: Optional[str] = None):
+    """Returns scanned device messages, optionally filtered by status ('SECURE', 'INSECURE', 'CAUTION') and device_id."""
     try:
-        messages = message_scanner_instance.get_messages(status_filter=status, limit=limit)
+        messages = message_scanner_instance.get_messages(status_filter=status, limit=limit, device_id=device_id)
         return {"status": "success", "count": len(messages), "messages": messages}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Device messages fetch failed: {exc}")
 
 
 @app.get("/api/device/message_stats")
-def get_device_message_stats_endpoint():
+def get_device_message_stats_endpoint(device_id: Optional[str] = None):
     """Returns statistics of scanned messages (Total, Secure, Insecure, Device Protection Score)."""
     try:
-        return {"status": "success", "stats": message_scanner_instance.get_stats()}
+        return {"status": "success", "stats": message_scanner_instance.get_stats(device_id=device_id)}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Message stats fetch failed: {exc}")
 
 
 @app.delete("/api/device/messages")
-def clear_device_messages_endpoint():
+def clear_device_messages_endpoint(device_id: Optional[str] = None):
     """Clears scanned messages from local mobile database."""
     try:
-        return message_scanner_instance.clear_messages()
+        return message_scanner_instance.clear_messages(device_id=device_id)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Clear device messages failed: {exc}")
+
+
+@app.post("/api/device/check_email")
+def check_device_email_endpoint(req: DeviceEmailCheckRequest):
+    """Inspects an email intercepted from device notifications for phishing, spam, and financial risks."""
+    try:
+        combined_text = f"Subject: {req.subject}\nFrom: {req.sender}\n{req.preview}"
+        eval_res = trust_firewall_instance.evaluate_proposed_action(
+            action_name="incoming_email_inspection",
+            content=combined_text
+        )
+        laya_eval = laya_service_instance.evaluate_intent_and_risk(combined_text)
+        is_scam = laya_eval.get("signals", {}).get("is_scam", False) or eval_res.get("decision") == "BLOCK"
+        
+        risk_level = "RED" if is_scam else ("YELLOW" if eval_res.get("decision") == "CONFIRM" else "GREEN")
+        verdict = "Suspicious Email / Phishing Threat" if is_scam else "Verified Clean Email"
+        
+        email_record = {
+            "id": f"notif_{int(datetime.utcnow().timestamp())}",
+            "sender": req.sender,
+            "subject": req.subject or "(No Subject)",
+            "body": req.preview or "",
+            "timestamp": datetime.utcnow().isoformat(),
+            "risk_level": risk_level,
+            "category": "PHISHING" if is_scam else "INBOX",
+            "verdict": verdict,
+            "source": req.source or "Gmail Notification"
+        }
+        email_service_instance.live_emails_cache.insert(0, email_record)
+        
+        return {
+            "status": "success",
+            "risk_level": risk_level,
+            "verdict": verdict,
+            "reasons": eval_res.get("reasons", ["Inspected via Trust Firewall"]),
+            "email": email_record
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Email inspection failed: {exc}")
+
 
 
 @app.get("/api/device/link_stats")

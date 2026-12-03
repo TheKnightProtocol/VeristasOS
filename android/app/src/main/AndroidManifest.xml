@@ -1,33 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.veristasos.security">
+    package="com.veristasos.security"
+    android:versionCode="2"
+    android:versionName="1.1.0">
 
-    <!-- Mobile Device Security Permissions -->
+    <uses-sdk
+        android:minSdkVersion="24"
+        android:targetSdkVersion="34" />
+
+    <!-- ══════════════════════════════════════════════
+         CORE NETWORK PERMISSIONS
+    ══════════════════════════════════════════════ -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    
-    <!-- SMS & Message Inspection Permissions -->
+
+    <!-- ══════════════════════════════════════════════
+         SMS & MESSAGE INSPECTION PERMISSIONS
+         (Feature: Spam/fraud SMS detection)
+    ══════════════════════════════════════════════ -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
-    
-    <!-- Outer-Source Download & Storage Permissions -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- ══════════════════════════════════════════════
+         NOTIFICATION PERMISSION (Android 13+)
+         (Feature: Show security alerts & warnings)
+    ══════════════════════════════════════════════ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- ══════════════════════════════════════════════
+         STORAGE & DOWNLOAD GUARD PERMISSIONS
+         (Feature: Scan PDFs, APKs, docs before install)
+    ══════════════════════════════════════════════ -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- ══════════════════════════════════════════════
+         OVERLAY / DRAW OVER OTHER APPS
+         (Feature: Show warning pop-ups over other apps
+          when dangerous link/file detected)
+    ══════════════════════════════════════════════ -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- ══════════════════════════════════════════════
+         FOREGROUND SERVICE (Background scanning)
+    ══════════════════════════════════════════════ -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <!-- ══════════════════════════════════════════════
+         QUERY INSTALLED PACKAGES
+         (Feature: Detect rogue / unknown apps installed)
+    ══════════════════════════════════════════════ -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <!-- Queries for resolving external browsers (Chrome, Samsung Internet, Firefox, etc.) -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
-        android:icon="@android:drawable/ic_dialog_info"
-        android:label="VeristasOS Mobile Guard"
-        android:roundIcon="@android:drawable/ic_dialog_info"
+        android:icon="@drawable/ic_launcher"
+        android:label="VeristasOS"
+        android:roundIcon="@drawable/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        android:hardwareAccelerated="true"
         android:usesCleartextTraffic="true">
 
-        <!-- Main Launcher & Onboarding Activity -->
+        <!-- ════════════════════════════════════════════
+             LAUNCHER: Permission Setup Gate Activity
+             Opens first. If all permissions granted,
+             immediately forwards to MainActivity.
+        ════════════════════════════════════════════ -->
         <activity
-            android:name=".MainActivity"
+            android:name=".PermissionSetupActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -35,7 +91,43 @@
             </intent-filter>
         </activity>
 
-        <!-- BroadcastReceiver for Incoming SMS & OTP Interception -->
+        <!-- ════════════════════════════════════════════
+             MAIN APP: Full Mobile Experience WebView
+             Only reached after PermissionSetupActivity
+             confirms all permissions are granted.
+        ════════════════════════════════════════════ -->
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+
+        <!-- ════════════════════════════════════════════
+             UNIVERSAL LINK SHIELD INTERCEPTOR
+             Catches http/https intents across all apps
+             (WhatsApp, Telegram, SMS, Chrome, etc.)
+        ════════════════════════════════════════════ -->
+        <activity
+            android:name=".LinkInterceptionActivity"
+            android:screenOrientation="portrait"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:exported="true">
+            <intent-filter android:priority="1000">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <!-- ════════════════════════════════════════════
+             BroadcastReceiver: Incoming SMS Interception
+             (Scans every SMS for banking/KYC fraud)
+        ════════════════════════════════════════════ -->
         <receiver
             android:name=".receivers.SmsScanReceiver"
             android:exported="true"
@@ -45,7 +137,10 @@
             </intent-filter>
         </receiver>
 
-        <!-- BroadcastReceiver for Outer-Source Downloads Interception -->
+        <!-- ════════════════════════════════════════════
+             BroadcastReceiver: Download Interception
+             (Scans APKs, PDFs, docs before install)
+        ════════════════════════════════════════════ -->
         <receiver
             android:name=".receivers.DownloadInspectionReceiver"
             android:exported="true">
@@ -54,7 +149,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- Universal Link Shield Accessibility Service (Intercepts taps in WhatsApp, Chrome, Telegram) -->
+        <!-- ════════════════════════════════════════════
+             AccessibilityService: Universal Link Shield
+             (Intercepts taps in WhatsApp, Chrome,
+              Telegram, SMS before opening browser)
+        ════════════════════════════════════════════ -->
         <service
             android:name=".services.LinkProtectionAccessibilityService"
             android:exported="false"
@@ -66,6 +165,21 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- ════════════════════════════════════════════
+             NotificationListenerService: Gmail Shield
+             (Reads Gmail notification content to detect
+              phishing/spam emails in real-time)
+        ════════════════════════════════════════════ -->
+        <service
+            android:name=".services.GmailNotificationListenerService"
+            android:exported="false"
+            android:label="VeristasOS Gmail Shield"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
     </application>

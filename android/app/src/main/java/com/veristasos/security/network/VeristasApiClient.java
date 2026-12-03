@@ -19,9 +19,18 @@ import java.util.concurrent.Executors;
 
 public class VeristasApiClient {
     private static final String TAG = "VeristasApiClient";
-    public static String baseUrl = "http://10.0.2.2:8000";
+    public static String baseUrl = "https://yes-clocks-scanning-not.trycloudflare.com";
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    public static void setBaseUrl(String url) {
+        if (url != null && !url.trim().isEmpty()) {
+            baseUrl = url.trim();
+            if (baseUrl.endsWith("/")) {
+                baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+            }
+        }
+    }
 
     public interface Callback {
         void onSuccess(JSONObject response);
@@ -129,6 +138,20 @@ public class VeristasApiClient {
             payload.put("permissions_requested", permsArray);
 
             postJson("/api/device/inspect_download", payload, callback);
+        } catch (Exception e) {
+            if (callback != null) callback.onError(e.getMessage());
+        }
+    }
+
+    public static void checkEmail(String sender, String subject, String preview, Callback callback) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("sender", sender);
+            payload.put("subject", subject);
+            payload.put("preview", preview);
+            payload.put("source", "Gmail Notification");
+            payload.put("user_name", "Android Mobile User");
+            postJson("/api/device/check_email", payload, callback);
         } catch (Exception e) {
             if (callback != null) callback.onError(e.getMessage());
         }

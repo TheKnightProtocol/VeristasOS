@@ -12,6 +12,14 @@ mkdir -p "$OUT_DIR/compiled_res"
 mkdir -p "$OUT_DIR/classes"
 mkdir -p "$OUT_DIR/gen"
 
+echo "=== 0. Syncing latest frontend web app assets ==="
+mkdir -p "$APP_DIR/src/main/assets"
+cp -f "/Users/hexahealth/Desktop/VeristasOS/frontend/index.html" "$APP_DIR/src/main/assets/"
+cp -f "/Users/hexahealth/Desktop/VeristasOS/frontend/app.js" "$APP_DIR/src/main/assets/"
+cp -f "/Users/hexahealth/Desktop/VeristasOS/frontend/i18n.js" "$APP_DIR/src/main/assets/"
+cp -f "/Users/hexahealth/Desktop/VeristasOS/frontend/style.css" "$APP_DIR/src/main/assets/"
+cp -f "/Users/hexahealth/Desktop/VeristasOS/frontend/manifest.json" "$APP_DIR/src/main/assets/"
+
 echo "=== 1. Compiling resources with aapt2 ==="
 "$BUILD_TOOLS/aapt2" compile --dir "$APP_DIR/src/main/res" -o "$OUT_DIR/compiled_res.zip"
 
@@ -19,6 +27,13 @@ echo "=== 2. Linking resources with aapt2 ==="
 "$BUILD_TOOLS/aapt2" link \
     -I "$PLATFORM_JAR" \
     --manifest "$APP_DIR/src/main/AndroidManifest.xml" \
+    --min-sdk-version 24 \
+    --target-sdk-version 34 \
+    --version-code 1 \
+    --version-name "1.0.0" \
+    --compile-sdk-version-code 34 \
+    --compile-sdk-version-name "14" \
+    -A "$APP_DIR/src/main/assets" \
     --java "$OUT_DIR/gen" \
     -o "$OUT_DIR/unaligned.apk" \
     "$OUT_DIR/compiled_res.zip"

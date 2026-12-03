@@ -89,11 +89,9 @@ class DownloadInspectorService:
             """)
             conn.commit()
 
-            # Seed realistic download events if table is empty
             cursor.execute("SELECT COUNT(*) as cnt FROM download_audit_log")
-            if cursor.fetchone()["cnt"] == 0:
-                self._seed_sample_downloads(cursor)
-                conn.commit()
+            # Real live data mode: do not seed dummy downloads
+            conn.commit()
 
     def _seed_sample_downloads(self, cursor: sqlite3.Cursor):
         sample_downloads = [

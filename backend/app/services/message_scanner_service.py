@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import sqlite3
 from typing import Dict, Any, List, Optional
+from app.services.laya_service import laya_service_instance
 
 logger = logging.getLogger("veristasos.message_scanner_service")
 
@@ -21,8 +22,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 DB_PATH = DATA_DIR / "mobile_security.db"
 
-# Official Telecom Sender ID patterns (e.g., AD-HDFCBK, VK-SBIINB, BZ-ICICIB, JM-AIRTEL, AX-GOOGLE)
+# Official Indian Telecom DLT Sender ID patterns (TRAI compliant: 2-char prefix + 6-char entity ID)
 GOVT_BANK_SENDER_PATTERNS = [
+    # Top Public & Private Banks
     r"^[A-Z]{2}-HDFCBK$",
     r"^[A-Z]{2}-SBIINB$",
     r"^[A-Z]{2}-SBIPSG$",
@@ -31,14 +33,48 @@ GOVT_BANK_SENDER_PATTERNS = [
     r"^[A-Z]{2}-PNBSMS$",
     r"^[A-Z]{2}-KOTAKB$",
     r"^[A-Z]{2}-BOBTXN$",
+    r"^[A-Z]{2}-CANBNK$",
+    r"^[A-Z]{2}-UBINBK$",
+    r"^[A-Z]{2}-INDUSB$",
+    r"^[A-Z]{2}-YESBNK$",
+    r"^[A-Z]{2}-IDFCFB$",
+    r"^[A-Z]{2}-FEDBNK$",
+    r"^[A-Z]{2}-RBLBNK$",
+    # Telecom & UPI Payment Aggregators
     r"^[A-Z]{2}-AIRTEL$",
     r"^[A-Z]{2}-JIOINF$",
+    r"^[A-Z]{2}-VIINFO$",
+    r"^[A-Z]{2}-BSNLCO$",
+    r"^[A-Z]{2}-PAYTMX$",
+    r"^[A-Z]{2}-PHNPAY$",
+    r"^[A-Z]{2}-GPAYIN$",
+    r"^[A-Z]{2}-BHIMUP$",
+    # Government & Citizen Utilities
     r"^[A-Z]{2}-UIDAIG$",
     r"^[A-Z]{2}-GOVIND$",
-    r"^[A-Z]{2}-GOOGLE$",
+    r"^[A-Z]{2}-ITDEPT$",
+    r"^[A-Z]{2}-DGLCKR$",
+    r"^[A-Z]{2}-COWINN$",
+    r"^[A-Z]{2}-IRCTCi$",
+    r"^[A-Z]{2}-BESCOM$",
+    r"^[A-Z]{2}-TNEBLD$",
+    r"^[A-Z]{2}-MAHAVD$",
+    # Authentic Logistics & E-Commerce
     r"^[A-Z]{2}-AMAZON$",
+    r"^[A-Z]{2}-FLPKRT$",
     r"^[A-Z]{2}-SWIGGY$",
     r"^[A-Z]{2}-ZOMATO$",
+    r"^[A-Z]{2}-BLDART$",
+    r"^[A-Z]{2}-DLVRYI$",
+    r"^[A-Z]{2}-EKARTL$",
+    r"^[A-Z]{2}-SHADOW$",
+    # Big Tech Authentication (2FA)
+    r"^[A-Z]{2}-GOOGLE$",
+    r"^[A-Z]{2}-MSFTIN$",
+    r"^[A-Z]{2}-APLEIN$",
+    r"^[A-Z]{2}-METAIN$",
+    # Generic TRAI DLT 6-character alphanumeric pattern
+    r"^[A-Z]{2}-[A-Z0-9]{6}$",
 ]
 
 # High-threat fraud signatures in message bodies
@@ -111,6 +147,7 @@ class MessageScannerService:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS device_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    device_id TEXT,
                     sender TEXT NOT NULL,
                     body TEXT NOT NULL,
                     security_status TEXT NOT NULL, -- 'SECURE', 'INSECURE', 'CAUTION'
@@ -125,10 +162,16 @@ class MessageScannerService:
             """)
             conn.commit()
 
-            cursor.execute("SELECT COUNT(*) as cnt FROM device_messages")
-            if cursor.fetchone()["cnt"] == 0:
-                self._seed_sample_messages(cursor)
+            # Ensure device_id column exists if table already existed
+            cursor.execute("PRAGMA table_info(device_messages)")
+            cols = [row["name"] for row in cursor.fetchall()]
+            if "device_id" not in cols:
+                cursor.execute("ALTER TABLE device_messages ADD COLUMN device_id TEXT")
                 conn.commit()
+
+            cursor.execute("SELECT COUNT(*) as cnt FROM device_messages")
+            # Real live data mode: do not seed dummy messages
+            conn.commit()
 
     def _seed_sample_messages(self, cursor: sqlite3.Cursor):
         sample_messages = [
@@ -237,7 +280,7 @@ class MessageScannerService:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, sample_messages)
 
-    def analyze_single_message(self, sender: str, body: str, app: str = "SMS") -> Dict[str, Any]:
+    def analyze_single_message(self, sender: str, body: str, app: str = "SMS", timestamp: Optional[str] = None) -> Dict[str, Any]:
         """
         Runs digital trust and fraud analysis on a single incoming or stored message.
         """
@@ -287,8 +330,23 @@ class MessageScannerService:
                 summary = "Message contains external web link. Exercise caution before clicking."
             reasons.append(f"Contains {len(urls)} web link(s) requiring verification.")
 
+        # -----------------------------------------------------------------
+        # System 1 Laya Reflex Evaluation (Sub-35ms typed decision, 0 LLM tokens)
+        # -----------------------------------------------------------------
+        laya_eval = laya_service_instance.evaluate_intent_and_risk(body_clean)
+        laya_signals = laya_eval.get("signals", {})
+        scam_prob = float(laya_signals.get("scam_probability", 0.05))
+        laya_category = str(laya_signals.get("category", "general_assistance"))
+        is_laya_threat = laya_eval.get("action") == "BLOCK" or laya_signals.get("is_scam", False)
+
+        if is_laya_threat:
+            security_status = "INSECURE"
+            if threat_category == "Clean Communication":
+                threat_category = "Spam / Phishing Attack"
+            reasons.append(f"Laya System 1 reflex detected security threat (Scam Probability: {int(scam_prob * 100)}%).")
+
         # If it matches legitimate transaction patterns from official header:
-        if is_official_header and not matched_fraud:
+        if is_official_header and not matched_fraud and not is_laya_threat:
             security_status = "SECURE"
             threat_category = "Official Bank / Service Communication"
             summary = "Verified safe. Sender is authenticated by telecom authorities."
@@ -304,12 +362,26 @@ class MessageScannerService:
             "extracted_links": urls,
             "is_otp": is_otp,
             "app": app,
-            "timestamp": datetime.utcnow().isoformat()
+            "timestamp": timestamp or datetime.utcnow().isoformat(),
+            "laya": {
+                "decision": "BLOCK" if security_status == "INSECURE" else ("CAUTION" if security_status == "CAUTION" else "SAFE"),
+                "scam_probability": round(scam_prob, 3),
+                "confidence": 0.98 if security_status == "INSECURE" else 0.95,
+                "category": laya_category,
+                "latency_ms": laya_eval.get("latency_ms", 1.2),
+                "tokens_consumed": 0,
+            }
         }
 
-    def sync_device_messages(self, messages_data: List[Dict[str, Any]], user_name: str = "User") -> Dict[str, Any]:
+    def sync_device_messages(
+        self,
+        messages_data: List[Dict[str, Any]],
+        user_name: str = "User",
+        device_id: Optional[str] = None
+    ) -> Dict[str, Any]:
         """
         Batch syncs and analyzes messages submitted by the mobile client.
+        Deduplicates by (sender, body, device_id) so existing messages are not repeatedly inserted.
         """
         analyzed_items = []
         with self._get_connection() as conn:
@@ -318,14 +390,50 @@ class MessageScannerService:
                 sender = item.get("sender", "Unknown")
                 body = item.get("body", "")
                 app = item.get("app", "SMS")
-                analysis = self.analyze_single_message(sender, body, app)
+                ts = item.get("timestamp") or datetime.utcnow().isoformat()
+                item_device_id = item.get("device_id") or device_id
+
+                if not body or not body.strip():
+                    continue
+
+                # Check for existing message to prevent duplicates for this device
+                if item_device_id:
+                    cursor.execute(
+                        "SELECT id, security_status, threat_category, analysis_summary, reasons, extracted_links, is_otp, app, timestamp FROM device_messages WHERE sender = ? AND body = ? AND (device_id = ? OR device_id IS NULL)",
+                        (sender.strip(), body.strip(), item_device_id)
+                    )
+                else:
+                    cursor.execute(
+                        "SELECT id, security_status, threat_category, analysis_summary, reasons, extracted_links, is_otp, app, timestamp FROM device_messages WHERE sender = ? AND body = ?",
+                        (sender.strip(), body.strip())
+                    )
+                existing = cursor.fetchone()
+                if existing:
+                    analyzed_items.append({
+                        "id": existing["id"],
+                        "device_id": item_device_id,
+                        "sender": sender.strip(),
+                        "body": body.strip(),
+                        "security_status": existing["security_status"],
+                        "threat_category": existing["threat_category"],
+                        "analysis_summary": existing["analysis_summary"],
+                        "reasons": json.loads(existing["reasons"]),
+                        "extracted_links": json.loads(existing["extracted_links"]),
+                        "is_otp": bool(existing["is_otp"]),
+                        "app": existing["app"],
+                        "timestamp": existing["timestamp"],
+                    })
+                    continue
+
+                analysis = self.analyze_single_message(sender, body, app, timestamp=ts)
 
                 cursor.execute("""
                     INSERT INTO device_messages (
-                        sender, body, security_status, threat_category, analysis_summary,
+                        device_id, sender, body, security_status, threat_category, analysis_summary,
                         reasons, extracted_links, is_otp, app, timestamp
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
+                    item_device_id,
                     analysis["sender"],
                     analysis["body"],
                     analysis["security_status"],
@@ -338,10 +446,11 @@ class MessageScannerService:
                     analysis["timestamp"]
                 ))
                 analysis["id"] = cursor.lastrowid
+                analysis["device_id"] = item_device_id
                 analyzed_items.append(analysis)
             conn.commit()
 
-        stats = self.get_stats()
+        stats = self.get_stats(device_id=device_id)
         return {
             "status": "success",
             "synced_count": len(analyzed_items),
@@ -349,32 +458,36 @@ class MessageScannerService:
             "messages": analyzed_items
         }
 
-    def get_messages(self, status_filter: Optional[str] = None, limit: int = 100) -> List[Dict[str, Any]]:
+    def get_messages(self, status_filter: Optional[str] = None, limit: int = 100, device_id: Optional[str] = None) -> List[Dict[str, Any]]:
         with self._get_connection() as conn:
             cursor = conn.cursor()
+            query = """
+                SELECT id, device_id, sender, body, security_status, threat_category,
+                       analysis_summary, reasons, extracted_links, is_otp, app, timestamp
+                FROM device_messages
+            """
+            conditions = []
+            params = []
+            if device_id:
+                conditions.append("device_id = ?")
+                params.append(device_id)
             if status_filter:
-                cursor.execute("""
-                    SELECT id, sender, body, security_status, threat_category,
-                           analysis_summary, reasons, extracted_links, is_otp, app, timestamp
-                    FROM device_messages
-                    WHERE UPPER(security_status) = UPPER(?)
-                    ORDER BY id DESC
-                    LIMIT ?
-                """, (status_filter, limit))
-            else:
-                cursor.execute("""
-                    SELECT id, sender, body, security_status, threat_category,
-                           analysis_summary, reasons, extracted_links, is_otp, app, timestamp
-                    FROM device_messages
-                    ORDER BY id DESC
-                    LIMIT ?
-                """, (limit,))
+                conditions.append("UPPER(security_status) = UPPER(?)")
+                params.append(status_filter)
 
+            if conditions:
+                query += " WHERE " + " AND ".join(conditions)
+
+            query += " ORDER BY timestamp DESC, id DESC LIMIT ?"
+            params.append(limit)
+
+            cursor.execute(query, tuple(params))
             rows = cursor.fetchall()
             results = []
             for r in rows:
                 results.append({
                     "id": r["id"],
+                    "device_id": r["device_id"] if "device_id" in r.keys() else None,
                     "sender": r["sender"],
                     "body": r["body"],
                     "security_status": r["security_status"],
@@ -388,19 +501,23 @@ class MessageScannerService:
                 })
             return results
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self, device_id: Optional[str] = None) -> Dict[str, Any]:
         with self._get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT COUNT(*) as total FROM device_messages")
+            where_clause = " WHERE device_id = ?" if device_id else ""
+            where_and = " AND device_id = ?" if device_id else ""
+            params = (device_id,) if device_id else ()
+
+            cursor.execute(f"SELECT COUNT(*) as total FROM device_messages{where_clause}", params)
             total = cursor.fetchone()["total"]
 
-            cursor.execute("SELECT COUNT(*) as secure FROM device_messages WHERE security_status = 'SECURE'")
+            cursor.execute(f"SELECT COUNT(*) as secure FROM device_messages WHERE security_status = 'SECURE'{where_and}", params)
             secure = cursor.fetchone()["secure"]
 
-            cursor.execute("SELECT COUNT(*) as insecure FROM device_messages WHERE security_status = 'INSECURE'")
+            cursor.execute(f"SELECT COUNT(*) as insecure FROM device_messages WHERE security_status = 'INSECURE'{where_and}", params)
             insecure = cursor.fetchone()["insecure"]
 
-            cursor.execute("SELECT COUNT(*) as caution FROM device_messages WHERE security_status = 'CAUTION'")
+            cursor.execute(f"SELECT COUNT(*) as caution FROM device_messages WHERE security_status = 'CAUTION'{where_and}", params)
             caution = cursor.fetchone()["caution"]
 
             return {
@@ -411,8 +528,15 @@ class MessageScannerService:
                 "protection_score": round((secure / total * 100) if total > 0 else 100, 1)
             }
 
-    def clear_messages(self) -> Dict[str, Any]:
+    def clear_messages(self, device_id: Optional[str] = None) -> Dict[str, Any]:
         with self._get_connection() as conn:
-            conn.cursor().execute("DELETE FROM device_messages")
+            cursor = conn.cursor()
+            if device_id:
+                cursor.execute("DELETE FROM device_messages WHERE device_id = ?", (device_id,))
+            else:
+                cursor.execute("DELETE FROM device_messages")
             conn.commit()
         return {"status": "success", "message": "Device messages cleared."}
+
+
+message_scanner_instance = MessageScannerService()

@@ -210,6 +210,7 @@ class DeviceMessageItem(BaseModel):
     body: str = Field(..., description="Message text content.")
     timestamp: Optional[str] = Field(None, description="Message timestamp.")
     app: Optional[str] = Field("SMS", description="App: SMS, WhatsApp, Telegram, etc.")
+    device_id: Optional[str] = Field(None, description="Unique device ID.")
 
 
 class DeviceMessagesSyncRequest(BaseModel):
@@ -217,4 +218,16 @@ class DeviceMessagesSyncRequest(BaseModel):
 
     messages: List[DeviceMessageItem] = Field(..., description="List of messages from device.")
     user_name: Optional[str] = Field("User", description="User name.")
+    device_id: Optional[str] = Field(None, description="Unique device identifier / hardware ID.")
+
+
+class DeviceEmailCheckRequest(BaseModel):
+    """Payload to check an email intercepted from device notification."""
+
+    sender: str = Field(..., description="Email sender address or display name.")
+    subject: Optional[str] = Field("", description="Email subject.")
+    preview: Optional[str] = Field("", description="Email body snippet or preview.")
+    source: Optional[str] = Field("Gmail Notification", description="Source of notification.")
+    user_name: Optional[str] = Field("User", description="User name.")
+
 

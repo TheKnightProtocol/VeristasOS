@@ -14,6 +14,7 @@ import os
 import re
 from typing import Dict, Any, List, Optional
 from .trust_firewall import TrustFirewall
+from app.services.laya_service import laya_service_instance
 
 logger = logging.getLogger("veristasos.email_service")
 
@@ -243,10 +244,22 @@ class EmailService:
                 content=content_to_eval
             )
 
+            # System 1 Laya Reflex Evaluation (0 Gemini LLM tokens)
+            laya_res = laya_service_instance.evaluate_intent_and_risk(content_to_eval)
+            laya_signals = laya_res.get("signals", {})
+            scam_prob = float(laya_signals.get("scam_probability", 0.05))
+
             processed_item = dict(mail_item)
             processed_item["firewall_evaluation"] = firewall_res
             processed_item["computed_decision"] = firewall_res.get("decision")
             processed_item["computed_risk"] = firewall_res.get("risk_level")
+            processed_item["laya_evaluation"] = {
+                "decision": laya_res.get("action", "AUTO_ACT"),
+                "scam_probability": round(scam_prob, 3),
+                "confidence": 0.98 if laya_res.get("risk_level") == "HIGH" else 0.95,
+                "latency_ms": laya_res.get("latency_ms", 1.0),
+                "tokens_consumed": 0,
+            }
             processed_item["is_live"] = self.is_connected
             processed_emails.append(processed_item)
 

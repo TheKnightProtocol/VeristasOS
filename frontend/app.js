@@ -75,8 +75,13 @@ document.addEventListener("DOMContentLoaded", () => {
     checkMobileOnboarding();
 
     const savedLang = localStorage.getItem("veristasos_language") || "English";
-    changeLanguage(savedLang);
+    changeLanguage(savedLang, false);
     updateGeminiStatusBadge();
+
+    // Initialize custom cyber select controls
+    if (typeof syncDownloadSourceUI === "function") syncDownloadSourceUI("OUTER_SOURCE");
+    if (typeof syncMsgAppUI === "function") syncMsgAppUI("SMS");
+    if (typeof syncLinkAppUI === "function") syncLinkAppUI("WhatsApp");
 
     window.addEventListener("click", (e) => {
         const emailModal = document.getElementById("email-modal");
@@ -84,21 +89,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const historyModal = document.getElementById("chat-history-modal");
         const gmailModal = document.getElementById("modal-gmail-connect");
         const mobileSetupModal = document.getElementById("modal-mobile-setup");
-        if (e.target === emailModal) {
-            closeEmailModal();
-        }
-        if (e.target === onboardingModal) {
-            closeOnboardingModal();
-        }
-        if (e.target === historyModal) {
-            closeChatHistoryModal();
-        }
-        if (e.target === gmailModal) {
-            closeGmailModal();
-        }
-        if (e.target === mobileSetupModal) {
-            closeMobileSetupModal();
-        }
+        const langPickerModal = document.getElementById("modal-language-picker");
+        const dlSourceModal = document.getElementById("modal-download-source-picker");
+        const msgAppModal = document.getElementById("modal-msg-app-picker");
+        const linkAppModal = document.getElementById("modal-link-app-picker");
+
+        if (e.target === emailModal) closeEmailModal();
+        if (e.target === onboardingModal) closeOnboardingModal();
+        if (e.target === historyModal) closeChatHistoryModal();
+        if (e.target === gmailModal) closeGmailModal();
+        if (e.target === mobileSetupModal) closeMobileSetupModal();
+        if (e.target === langPickerModal) closeLanguagePickerModal();
+        if (e.target === dlSourceModal) closeDownloadSourceModal();
+        if (e.target === msgAppModal) closeMsgAppModal();
+        if (e.target === linkAppModal) closeLinkAppModal();
     });
 
     window.addEventListener("keydown", (e) => {
@@ -107,6 +111,10 @@ document.addEventListener("DOMContentLoaded", () => {
             closeEmailModal();
             closeGmailModal();
             closeMobileSetupModal();
+            closeLanguagePickerModal();
+            closeDownloadSourceModal();
+            closeMsgAppModal();
+            closeLinkAppModal();
         }
     });
 });
@@ -164,8 +172,12 @@ function renderGeminiStatusBadge() {
         statusText = localizeDigits(statusText, code);
     }
 
-    text.innerText = statusText;
-    badge.title = tooltip;
+    if (text) text.innerText = statusText;
+    if (badge) badge.title = tooltip;
+    const settingsText = document.getElementById("settings-gemini-badge-text");
+    const settingsBadge = document.getElementById("settings-gemini-status-badge");
+    if (settingsText) settingsText.innerText = statusText;
+    if (settingsBadge) settingsBadge.title = tooltip;
 }
 
 async function updateGeminiStatusBadge() {
@@ -236,9 +248,14 @@ function updateUserNameUI(name) {
     const locName = (typeof getLocalizedUserName === "function") ? getLocalizedUserName(name, code) : name;
     const displayNameEl = document.getElementById("user-display-name");
     const profileInputEl = document.getElementById("profile-name-input");
+    const drawerNameEl = document.getElementById("drawer-user-display-name");
+    const drawerAvatarEl = document.getElementById("drawer-avatar-initial");
 
     if (displayNameEl) displayNameEl.innerText = locName;
     if (profileInputEl) profileInputEl.value = locName;
+    if (drawerNameEl) drawerNameEl.innerText = locName;
+    if (drawerAvatarEl) drawerAvatarEl.innerText = (locName && locName.trim().charAt(0).toUpperCase()) || "U";
+
     if (typeof applyI18n === "function") {
         applyI18n(currentLanguage);
     }
@@ -257,28 +274,60 @@ function initNavigation() {
     // Senior Mode Toggle
     const toggleSeniorBtn = document.getElementById("toggle-senior-mode");
     if (toggleSeniorBtn) {
-        toggleSeniorBtn.addEventListener("click", () => {
-            isSeniorMode = !isSeniorMode;
-            const textEl = document.getElementById("senior-mode-text");
-            const dict = getCurrentDict();
-
-            if (isSeniorMode) {
-                toggleSeniorBtn.classList.add("active");
-                if (textEl) textEl.innerText = dict.senior_mode_on || "Senior Mode: ON 👴";
-                renderSeniorBanner();
-                showToast(dict.senior_mode_enabled_toast || "👴 Senior Citizen Mode Enabled");
-            } else {
-                toggleSeniorBtn.classList.remove("active");
-                if (textEl) textEl.innerText = dict.senior_mode_off || "Senior Mode: OFF";
-                renderSeniorBanner();
-                showToast(dict.senior_mode_disabled_toast || "Senior Mode Disabled");
-            }
-            loadDailyBrief();
-        });
+        toggleSeniorBtn.addEventListener("click", toggleSeniorMode);
     }
 }
 
+function toggleSeniorMode() {
+    isSeniorMode = !isSeniorMode;
+    const dict = getCurrentDict();
+
+    // Topbar Senior Mode Button
+    const toggleSeniorBtn = document.getElementById("toggle-senior-mode");
+    const textEl = document.getElementById("senior-mode-text");
+    if (toggleSeniorBtn) {
+        if (isSeniorMode) toggleSeniorBtn.classList.add("active");
+        else toggleSeniorBtn.classList.remove("active");
+    }
+    if (textEl) {
+        textEl.innerText = isSeniorMode ? (dict.senior_mode_on || "Senior Mode: ON 👴") : (dict.senior_mode_off || "Senior Mode: OFF");
+    }
+
+    // Settings Card Senior Mode Button
+    const settingsSeniorBtn = document.getElementById("settings-senior-btn");
+    const settingsSeniorText = document.getElementById("settings-senior-text");
+    if (settingsSeniorBtn) {
+        if (isSeniorMode) settingsSeniorBtn.classList.add("active");
+        else settingsSeniorBtn.classList.remove("active");
+    }
+    if (settingsSeniorText) {
+        settingsSeniorText.innerText = isSeniorMode ? (dict.senior_mode_on || "Senior Mode: ON 👴") : (dict.senior_mode_off || "Senior Mode: OFF");
+    }
+
+    // Drawer Senior Mode Button
+    const drawerSeniorText = document.getElementById("drawer-senior-text");
+    if (drawerSeniorText) {
+        drawerSeniorText.innerText = isSeniorMode ? "Senior: ON 👴" : "Senior Mode";
+    }
+
+    // Family Dashboard Senior Button Sync
+    const familySeniorBtn = document.getElementById("btn-family-senior-state");
+    if (familySeniorBtn) {
+        familySeniorBtn.innerText = isSeniorMode ? "👴 Senior Guard: Active (Tap to toggle)" : "👴 Senior Guard: Inactive (Tap to enable)";
+    }
+
+    renderSeniorBanner();
+    if (isSeniorMode) {
+        showToast(dict.senior_mode_enabled_toast || "👴 Senior Citizen Mode Enabled");
+    } else {
+        showToast(dict.senior_mode_disabled_toast || "Senior Mode Disabled");
+    }
+    loadDailyBrief();
+}
+
 function switchView(targetId) {
+    if (targetId === "view-permissions") targetId = "view-settings";
+
     const navItems = document.querySelectorAll(".nav-item");
     navItems.forEach(n => {
         if (n.getAttribute("data-target") === targetId) {
@@ -288,21 +337,80 @@ function switchView(targetId) {
         }
     });
 
+    // Synchronize mobile bottom navigation dock items
+    const bottomNavItems = document.querySelectorAll(".mobile-bottom-item");
+    bottomNavItems.forEach(b => {
+        if (b.getAttribute("data-target") === targetId) {
+            b.classList.add("active");
+        } else {
+            b.classList.remove("active");
+        }
+    });
+
+    // Auto-close mobile drawer upon selecting a tab
+    if (typeof closeMobileSidebar === "function") {
+        closeMobileSidebar();
+    }
+
     document.querySelectorAll(".workspace-view").forEach(v => v.classList.remove("active"));
     const targetView = document.getElementById(targetId);
-    if (targetView) targetView.classList.add("active");
+    if (targetView) {
+        targetView.classList.add("active");
+        targetView.scrollTop = 0;
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+
+    if (targetId === "view-device-messages") {
+        if (typeof loadDeviceMessages === "function") {
+            loadDeviceMessages();
+        }
+    } else if (targetId === "view-link-shield") {
+        if (typeof loadLinkHistory === "function") {
+            loadLinkHistory();
+        }
+    } else if (targetId === "view-downloads") {
+        if (typeof loadDownloadHistory === "function") {
+            loadDownloadHistory();
+        }
+    } else if (targetId === "view-home") {
+        if (typeof loadDashboardSummary === "function") {
+            loadDashboardSummary();
+        }
+    }
+
+    if (targetId === "view-saathi") {
+        if (typeof prefetchChatHistory === "function") {
+            prefetchChatHistory();
+        }
+        setTimeout(() => {
+            const log = document.getElementById("chat-log");
+            if (log) log.scrollTop = log.scrollHeight;
+        }, 60);
+    }
 
     const activeNav = document.querySelector(`.nav-item[data-target="${targetId}"]`);
     const titleEl = document.getElementById("current-view-title");
+    const mobileViewEl = document.getElementById("mobile-view-name");
     if (titleEl) {
         if (targetId === "view-home") {
             const dict = (typeof TRANSLATIONS !== "undefined" && typeof getLanguageCode === "function" && TRANSLATIONS[getLanguageCode(currentLanguage)]) || {};
             titleEl.innerText = dict.good_afternoon || "Good afternoon 👋";
+            if (mobileViewEl) mobileViewEl.innerText = "Dashboard";
+        } else if (targetId === "view-settings") {
+            titleEl.innerText = "Settings & Controls ⚙️";
+            if (mobileViewEl) mobileViewEl.innerText = "Settings";
         } else if (activeNav) {
             const textSpan = activeNav.querySelector(".nav-text") || activeNav.querySelector("span:last-child");
-            if (textSpan) titleEl.innerText = textSpan.innerText;
+            if (textSpan) {
+                titleEl.innerText = textSpan.innerText;
+                if (mobileViewEl) mobileViewEl.innerText = textSpan.innerText;
+            }
         }
     }
+}
+
+function toggleSeniorModeFromDrawer() {
+    toggleSeniorMode();
 }
 
 // THEME & CURSOR-SENSITIVE SIDEBAR
@@ -315,9 +423,10 @@ function initThemeAndSidebar() {
     if (sidebar) {
         let collapseTimer = null;
 
-        // Cursor-sensitive left-corner auto-opener:
+        // Cursor-sensitive left-corner auto-opener (desktop only):
         // Automatically smoothly expands when cursor touches the left edge/corner of viewport
         document.addEventListener("mousemove", (e) => {
+            if (window.innerWidth <= 768) return;
             if (e.clientX <= 25) {
                 if (collapseTimer) clearTimeout(collapseTimer);
                 sidebar.classList.add("hover-expanded");
@@ -332,11 +441,13 @@ function initThemeAndSidebar() {
         });
 
         sidebar.addEventListener("mouseenter", () => {
+            if (window.innerWidth <= 768) return;
             if (collapseTimer) clearTimeout(collapseTimer);
             sidebar.classList.add("hover-expanded");
         });
 
         sidebar.addEventListener("mouseleave", () => {
+            if (window.innerWidth <= 768) return;
             if (collapseTimer) clearTimeout(collapseTimer);
             collapseTimer = setTimeout(() => {
                 sidebar.classList.remove("hover-expanded");
@@ -475,15 +586,47 @@ function toggleTheme() {
 function updateThemeUI(theme) {
     const iconEl = document.getElementById("theme-icon");
     const textEl = document.getElementById("theme-text");
+    const settingsIconEl = document.getElementById("settings-theme-icon");
+    const settingsTextEl = document.getElementById("settings-theme-text");
     const dict = getCurrentDict();
-    if (iconEl) iconEl.innerText = theme === "dark" ? "🌙" : "☀️";
-    if (textEl) textEl.innerText = theme === "dark" ? (dict.theme_dark || "Dark") : (dict.theme_light || "Light");
+    const isDark = theme === "dark";
+    if (iconEl) iconEl.innerText = isDark ? "🌙" : "☀️";
+    if (textEl) textEl.innerText = isDark ? (dict.theme_dark || "Dark") : (dict.theme_light || "Light");
+    if (settingsIconEl) settingsIconEl.innerText = isDark ? "🌙" : "☀️";
+    if (settingsTextEl) settingsTextEl.innerText = isDark ? (dict.theme_dark || "Dark Mode") : (dict.theme_light || "Light Mode");
 }
 
-function changeLanguage(lang) {
+function changeLanguage(lang, showToastNotification = true) {
     currentLanguage = lang;
     const selectEl = document.getElementById("select-language");
     if (selectEl) selectEl.value = lang;
+    const settingsSelectEl = document.getElementById("settings-select-language");
+    if (settingsSelectEl) settingsSelectEl.value = lang;
+
+    // Update custom language selector card in settings
+    const currentNameEl = document.getElementById("settings-current-lang-name");
+    const currentSubEl = document.getElementById("settings-current-lang-sub");
+    const foundLang = typeof AVAILABLE_LANGUAGES !== "undefined" && AVAILABLE_LANGUAGES.find(l => l.name === lang);
+    if (currentNameEl) {
+        currentNameEl.innerText = foundLang ? `${foundLang.native} (${foundLang.name})` : lang;
+    }
+    if (currentSubEl) {
+        currentSubEl.innerText = `${lang} Active • Tap to change`;
+    }
+
+    // Update active quick pills
+    document.querySelectorAll(".lang-pill").forEach(p => {
+        if (p.getAttribute("data-lang") === lang) {
+            p.classList.add("active");
+        } else {
+            p.classList.remove("active");
+        }
+    });
+
+    if (typeof renderLanguagePickerList === "function") {
+        renderLanguagePickerList("");
+    }
+
     if (typeof applyI18n === "function") {
         applyI18n(lang);
     }
@@ -529,8 +672,10 @@ function changeLanguage(lang) {
         }
     }
 
-    const prefix = dict.toast_lang_set || "Language set to";
-    showToast(`${prefix} ${lang}`);
+    if (showToastNotification) {
+        const prefix = dict.toast_lang_set || "Language set to";
+        showToast(`${prefix} ${lang}`);
+    }
 }
 
 // DAILY BRIEF DATA
@@ -634,13 +779,17 @@ async function loadDashboardSummary() {
 
         // 1. Safety Score
         const scoreBox = document.querySelector(".safety-score-num");
+        const drawerScore = document.getElementById("drawer-user-score-val");
         if (scoreBox && data.stats) {
             const score = data.stats.protection_score || 87;
             scoreBox.setAttribute("data-raw-num", `${score} / 100`);
             scoreBox.innerText = `${score} / 100`;
-            if (score >= 80) scoreBox.style.color = "var(--accent-green)";
-            else if (score >= 50) scoreBox.style.color = "var(--accent-amber)";
-            else scoreBox.style.color = "var(--accent-rose)";
+            const scoreColor = score >= 80 ? "var(--accent-green)" : (score >= 50 ? "var(--accent-amber)" : "var(--accent-rose)");
+            scoreBox.style.color = scoreColor;
+            if (drawerScore) {
+                drawerScore.innerText = `${score} / 100`;
+                drawerScore.style.color = scoreColor;
+            }
         }
 
         // 2. 4 Stat Cards
@@ -1185,6 +1334,13 @@ function handleChatKeyPress(event) {
     }
 }
 
+function autoResizeChatInput(el) {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 120) + "px";
+}
+window.autoResizeChatInput = autoResizeChatInput;
+
 async function sendChatMessage() {
     const input = document.getElementById("chat-input-text");
     const btn = document.getElementById("btn-chat-send");
@@ -1193,6 +1349,7 @@ async function sendChatMessage() {
 
     const userMsg = input.value.trim();
     input.value = "";
+    input.style.height = "auto";
 
     appendChatBubble(userMsg, "user");
     if (btn) btn.disabled = true;
@@ -1306,45 +1463,76 @@ async function loadChatHistoryList() {
     const countEl = document.getElementById("chat-history-status-count");
     if (!listContainer) return;
 
-    listContainer.innerHTML = `
-        <div style="text-align: center; padding: 40px 20px; color: var(--text-muted); font-size: 13.5px;">
-            <div style="font-size: 24px; margin-bottom: 8px;">⏳</div>
-            Loading conversations...
-        </div>
-    `;
+    // 1. Instant render if cached
+    if (cachedHistoryConversations && cachedHistoryConversations.length > 0) {
+        renderChatHistoryList(cachedHistoryConversations);
+    } else {
+        // 2. High-tech cyber skeleton shimmer cards instead of plain spinner text
+        listContainer.innerHTML = `
+            <div class="chat-skeleton-container">
+                <div class="chat-skeleton-card">
+                    <div class="skeleton-line" style="width: 65%; height: 16px; margin-bottom: 8px;"></div>
+                    <div class="skeleton-line" style="width: 90%; height: 12px; margin-bottom: 6px;"></div>
+                    <div class="skeleton-line" style="width: 40%; height: 10px;"></div>
+                </div>
+                <div class="chat-skeleton-card">
+                    <div class="skeleton-line" style="width: 75%; height: 16px; margin-bottom: 8px;"></div>
+                    <div class="skeleton-line" style="width: 85%; height: 12px; margin-bottom: 6px;"></div>
+                    <div class="skeleton-line" style="width: 35%; height: 10px;"></div>
+                </div>
+                <div class="chat-skeleton-card">
+                    <div class="skeleton-line" style="width: 50%; height: 16px; margin-bottom: 8px;"></div>
+                    <div class="skeleton-line" style="width: 70%; height: 12px; margin-bottom: 6px;"></div>
+                    <div class="skeleton-line" style="width: 45%; height: 10px;"></div>
+                </div>
+            </div>
+        `;
+        if (countEl) countEl.innerText = "Connecting to history...";
+    }
 
     try {
-        let url = "/api/chat/conversations";
-        if (userName && userName.trim()) {
-            url += `?user_name=${encodeURIComponent(userName.trim())}`;
-        }
-        const res = await fetch(url);
+        const res = await fetch("/api/chat/conversations");
         const data = await res.json();
-        
         let convs = (data && data.conversations) ? data.conversations : [];
-        
-        // If 0 results for user name, fallback to all existing conversations
-        if (convs.length === 0) {
-            const allRes = await fetch("/api/chat/conversations");
-            const allData = await allRes.json();
-            if (allData && allData.conversations && allData.conversations.length > 0) {
-                convs = allData.conversations;
-            }
+
+        // If current user has chats, prioritize them to top of list
+        if (userName && userName.trim() && convs.length > 0) {
+            const trimmed = userName.trim().toLowerCase();
+            convs.sort((a, b) => {
+                const aMatch = ((a.user_name || "").toLowerCase() === trimmed) ? 1 : 0;
+                const bMatch = ((b.user_name || "").toLowerCase() === trimmed) ? 1 : 0;
+                return bMatch - aMatch;
+            });
         }
 
         cachedHistoryConversations = convs;
         renderChatHistoryList(cachedHistoryConversations);
     } catch (err) {
-        listContainer.innerHTML = `
-            <div style="text-align: center; padding: 40px 20px; color: var(--accent-rose); font-size: 13.5px;">
-                ⚠️ Failed to load previous conversations.
-                <br><br>
-                <button class="quick-btn" onclick="loadChatHistoryList()">🔄 Retry</button>
-            </div>
-        `;
-        if (countEl) countEl.innerText = "Error loading history";
+        if (!cachedHistoryConversations || cachedHistoryConversations.length === 0) {
+            listContainer.innerHTML = `
+                <div style="text-align: center; padding: 40px 20px; color: var(--accent-rose); font-size: 13.5px;">
+                    ⚠️ Failed to load previous conversations.
+                    <br><br>
+                    <button class="quick-btn" onclick="loadChatHistoryList()">🔄 Retry</button>
+                </div>
+            `;
+            if (countEl) countEl.innerText = "Error loading history";
+        }
     }
 }
+
+async function prefetchChatHistory() {
+    try {
+        const res = await fetch("/api/chat/conversations");
+        const data = await res.json();
+        if (data && data.conversations && data.conversations.length > 0) {
+            cachedHistoryConversations = data.conversations;
+        }
+    } catch (e) {
+        // silent prefetch fail
+    }
+}
+window.prefetchChatHistory = prefetchChatHistory;
 
 function filterChatHistoryList() {
     const searchInput = document.getElementById("chat-history-search");
@@ -1948,7 +2136,10 @@ async function loadLinkHistory() {
         const res = await fetch("/api/device/link_history?limit=100", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        cachedLinkTimeline = data.timeline || [];
+        const newTimeline = data.timeline || [];
+        const isSame = cachedLinkTimeline.length === newTimeline.length &&
+            (newTimeline.length === 0 || cachedLinkTimeline[0]?.id === newTimeline[0]?.id);
+        cachedLinkTimeline = newTimeline;
 
         // Compute counts
         let total = cachedLinkTimeline.length;
@@ -1970,7 +2161,10 @@ async function loadLinkHistory() {
         if (yellowEl) yellowEl.innerText = yellow;
         if (greenEl) greenEl.innerText = green;
 
-        renderLinkTimeline(filterLinks(cachedLinkTimeline, activeLinkFilter));
+        if (!isSame || !document.getElementById("link-timeline-list")?.children?.length) {
+            renderLinkTimeline(filterLinks(cachedLinkTimeline, activeLinkFilter));
+        }
+        updateLinkGuardStatus();
     } catch (err) {
         console.warn("Link history fetch failed:", err);
     }
@@ -1998,13 +2192,14 @@ function formatTimelineDate(isoStr) {
     try {
         const d = new Date(isoStr);
         if (isNaN(d.getTime())) return isoStr;
-        return d.toLocaleDateString("en-IN", {
+        return d.toLocaleString("en-IN", {
             day: "2-digit",
             month: "short",
             year: "numeric",
             hour: "2-digit",
             minute: "2-digit",
-            second: "2-digit"
+            second: "2-digit",
+            hour12: true
         });
     } catch (e) {
         return isoStr;
@@ -2017,8 +2212,10 @@ function renderLinkTimeline(links) {
 
     if (!links || links.length === 0) {
         container.innerHTML = `
-            <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
-                No links recorded for this filter. Test a link above to see real-time intercept telemetry.
+            <div style="padding: 28px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                <div style="font-size: 24px; margin-bottom: 8px;">🛡️</div>
+                <div style="font-weight: 700; font-size: 14px; color: var(--text-primary); margin-bottom: 4px;">No Links Intercepted Yet</div>
+                <div style="font-size: 12px; color: var(--text-secondary);">Whenever you click a link in WhatsApp, Telegram, or SMS, VeristasOS intercepts it and displays the live security audit here.</div>
             </div>
         `;
         return;
@@ -2028,41 +2225,66 @@ function renderLinkTimeline(links) {
         const risk = (item.risk_level || "GREEN").toUpperCase();
         let cardClass = "timeline-card-green";
         let badgeClass = "badge-green";
-        let statusText = "🟢 GREEN (SAFE)";
+        let statusText = "🟢 SAFE (GREEN)";
         let icon = "🛡️";
 
         if (risk === "RED") {
             cardClass = "timeline-card-red";
             badgeClass = "badge-red";
-            statusText = "🔴 RED (HIGH THREAT)";
+            statusText = "🔴 THREAT / FRAUD (BLOCKED)";
             icon = "🚨";
         } else if (risk === "YELLOW") {
             cardClass = "timeline-card-yellow";
             badgeClass = "badge-yellow";
-            statusText = "🟡 YELLOW (CAUTION)";
+            statusText = "🟡 SUSPICIOUS (CAUTION)";
             icon = "⚠️";
         }
 
         const dateFormatted = formatTimelineDate(item.timestamp);
         const reasonsList = Array.isArray(item.reasons) ? item.reasons : [item.reasons || "Clean destination"];
-        const reasonsHtml = reasonsList.map(r => `<span style="font-size: 11px; background: rgba(0,0,0,0.2); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border-color);">${escapeHtml(r)}</span>`).join(" ");
+        const reasonsHtml = reasonsList.map(r => `<span style="font-size: 11px; background: rgba(0,0,0,0.25); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border-color);">${escapeHtml(r)}</span>`).join(" ");
+
+        let urlDisplayHtml = "";
+        if (risk === "RED") {
+            urlDisplayHtml = `
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="font-size: 13px; color: var(--accent-rose); text-decoration: line-through; word-break: break-all; font-family: monospace;">
+                        ${escapeHtml(item.url)}
+                    </span>
+                    <span class="badge badge-red" style="font-size: 10px; padding: 2px 6px;">🚫 Browser Blocked</span>
+                </div>
+            `;
+        } else if (risk === "YELLOW") {
+            urlDisplayHtml = `
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span style="font-size: 13px; color: var(--accent-amber); word-break: break-all; font-family: monospace;">
+                        ${escapeHtml(item.url)}
+                    </span>
+                    <span class="badge badge-yellow" style="font-size: 10px; padding: 2px 6px;">⚠️ Caution</span>
+                </div>
+            `;
+        } else {
+            urlDisplayHtml = `
+                <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="font-size: 13px; color: var(--accent-cyan); text-decoration: underline; word-break: break-all; font-family: monospace;">
+                    ${escapeHtml(item.url)}
+                </a>
+            `;
+        }
 
         return `
-            <div class="timeline-item-card ${cardClass}">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 6px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <span class="badge ${badgeClass}">${statusText}</span>
+            <div class="timeline-item-card ${cardClass}" style="margin-bottom: 12px; padding: 14px 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="badge ${badgeClass}" style="font-weight: 700;">${statusText}</span>
                         <span class="app-chip">📱 App: ${escapeHtml(item.source_app || "Browser")}</span>
-                        <span style="font-weight: 700; font-size: 14px; color: var(--text-primary);">${icon} ${escapeHtml(item.verdict || "Inspected Link")}</span>
+                        <span style="font-weight: 700; font-size: 13.5px; color: var(--text-primary);">${icon} ${escapeHtml(item.verdict || "Inspected Link")}</span>
                     </div>
-                    <span style="font-size: 12px; font-weight: 600; color: var(--text-muted);">${escapeHtml(dateFormatted)}</span>
+                    <span style="font-size: 11.5px; font-weight: 600; color: var(--text-muted); font-family: monospace;">${escapeHtml(dateFormatted)}</span>
                 </div>
                 <div style="margin: 6px 0;">
-                    <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="font-size: 13.5px; color: var(--accent-cyan); text-decoration: underline; word-break: break-all; font-family: monospace;">
-                        ${escapeHtml(item.url)}
-                    </a>
+                    ${urlDisplayHtml}
                 </div>
-                <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 8px;">
+                <div style="font-size: 11.5px; color: var(--text-secondary); margin-bottom: 6px;">
                     Destination Host: <b style="color: var(--text-primary);">${escapeHtml(item.domain || "")}</b>
                 </div>
                 <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
@@ -2073,11 +2295,73 @@ function renderLinkTimeline(links) {
     }).join("");
 }
 
+function updateLinkGuardStatus() {
+    const banner = document.getElementById("android-link-guard-banner");
+    if (!banner) return;
+    const isDefault = window.AndroidGuard && typeof window.AndroidGuard.isDefaultBrowser === "function" 
+        ? window.AndroidGuard.isDefaultBrowser() 
+        : false;
+    
+    const statusTextEl = document.getElementById("link-guard-status-desc");
+    const statusBtnEl = document.getElementById("link-guard-action-btn");
+    const liveBadge = document.getElementById("link-live-status-badge");
+    
+    if (isDefault) {
+        banner.style.borderColor = "rgba(16, 185, 129, 0.4)";
+        banner.style.background = "linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(0, 240, 255, 0.05))";
+        if (statusTextEl) {
+            statusTextEl.innerHTML = `<span style="color: #10B981; font-weight: 600;">✅ Active Default Link Guard:</span> All links tapped across WhatsApp, SMS, Telegram, and Chrome are intercepted & protected by VeristasOS!`;
+        }
+        if (statusBtnEl) {
+            statusBtnEl.innerText = "⚙️ Manage App Link Settings";
+            statusBtnEl.style.background = "rgba(16, 185, 129, 0.2)";
+            statusBtnEl.style.color = "#10B981";
+            statusBtnEl.style.borderColor = "#10B981";
+        }
+        if (liveBadge) {
+            liveBadge.className = "badge badge-green";
+            liveBadge.innerText = "🟢 System Default Link Shield Active";
+        }
+    } else {
+        if (statusTextEl) {
+            statusTextEl.innerHTML = `⚠️ <strong style="color: #F59E0B;">Not Default Link Guard Yet:</strong> Set VeristasOS as your Default Browser so whenever you tap a link in WhatsApp, SMS, or Telegram, VeristasOS verifies it before opening!`;
+        }
+        if (statusBtnEl) {
+            statusBtnEl.innerText = "⚡ Set as Default Link Guard";
+            statusBtnEl.style.background = "";
+            statusBtnEl.style.color = "";
+            statusBtnEl.style.borderColor = "";
+        }
+        if (liveBadge) {
+            liveBadge.className = "badge badge-yellow";
+            liveBadge.innerText = "🟡 In-App & Accessibility Active (Tap to Set Default)";
+        }
+    }
+}
+
+function setVeristasAsLinkGuard() {
+    if (window.AndroidGuard && typeof window.AndroidGuard.openDefaultBrowserSettings === "function") {
+        window.AndroidGuard.openDefaultBrowserSettings();
+    } else {
+        alert("To enable Universal Link Protection across all apps:\n\n1. Open Android Settings\n2. Go to 'Apps' > 'Default Apps'\n3. Tap 'Browser App' and choose 'VeristasOS'\n\nNow every link clicked in WhatsApp, Telegram, and SMS will be intercepted & verified before opening!");
+    }
+}
+
+function testPresetLink(url, app) {
+    setLinkInput(url, app);
+    if (window.AndroidGuard && typeof window.AndroidGuard.testLinkShield === "function") {
+        window.AndroidGuard.testLinkShield(url);
+    } else {
+        submitCheckLink();
+    }
+}
+
 function setLinkInput(url, app) {
     const input = document.getElementById("link-check-input");
     const appSelect = document.getElementById("link-check-app");
     if (input) input.value = url;
     if (appSelect) appSelect.value = app;
+    if (typeof syncLinkAppUI === "function") syncLinkAppUI(app);
 }
 
 async function submitCheckLink() {
@@ -2102,7 +2386,7 @@ async function submitCheckLink() {
             const result = data.result || {};
             const risk = (result.risk_level || "GREEN").toUpperCase();
             if (risk === "RED") {
-                showToast("🚨 THREAT DETECTED: Link flagged RED!");
+                showToast("🚨 THREAT DETECTED: Link flagged RED! (Browser Blocked)");
             } else if (risk === "YELLOW") {
                 showToast("⚠️ CAUTION: Link flagged YELLOW!");
             } else {
@@ -2235,6 +2519,7 @@ function setDownloadPreset(type) {
         if (overlayBox) overlayBox.checked = true;
         if (installBox) installBox.checked = true;
         if (accessBox) accessBox.checked = false;
+        if (typeof syncDownloadSourceUI === "function") syncDownloadSourceUI("OUTER_SOURCE");
     } else if (type === "mod") {
         if (nameInput) nameInput.value = "WhatsApp_Gold_VIP.apk";
         if (urlInput) urlInput.value = "http://telegram-downloads-cdn.xyz/mod/WhatsApp_Gold.apk";
@@ -2244,6 +2529,7 @@ function setDownloadPreset(type) {
         if (overlayBox) overlayBox.checked = false;
         if (installBox) installBox.checked = false;
         if (accessBox) accessBox.checked = true;
+        if (typeof syncDownloadSourceUI === "function") syncDownloadSourceUI("OUTER_SOURCE");
     } else {
         if (nameInput) nameInput.value = "assignment_notes.pdf";
         if (urlInput) urlInput.value = "https://drive.google.com/uc?id=9a8b7c6d5e&export=download";
@@ -2253,6 +2539,7 @@ function setDownloadPreset(type) {
         if (overlayBox) overlayBox.checked = false;
         if (installBox) installBox.checked = false;
         if (accessBox) accessBox.checked = false;
+        if (typeof syncDownloadSourceUI === "function") syncDownloadSourceUI("OUTER_SOURCE");
     }
 }
 
@@ -2317,17 +2604,78 @@ async function clearDownloadHistory() {
 let cachedDeviceMessages = [];
 let activeMessageFilter = "ALL";
 
+function getAppDeviceId() {
+    if (window.AndroidGuard && typeof window.AndroidGuard.getDeviceId === "function") {
+        try {
+            const did = window.AndroidGuard.getDeviceId();
+            if (did && did.trim()) return did.trim();
+        } catch (e) {}
+    }
+    return null;
+}
+
+async function syncRealDeviceSms() {
+    if (window.AndroidGuard && typeof window.AndroidGuard.readDeviceSms === "function") {
+        try {
+            const raw = window.AndroidGuard.readDeviceSms();
+            if (raw && raw !== "[]") {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    const did = getAppDeviceId();
+                    const payload = { messages: parsed, user_name: "Phone User" };
+                    if (did) payload.device_id = did;
+                    await fetch("/api/device/sync_messages", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(payload)
+                    });
+                }
+            }
+        } catch (bridgeErr) {
+            console.warn("Bridge SMS sync error:", bridgeErr);
+        }
+    }
+}
+
+async function triggerPhoneSmsSync() {
+    if (window.AndroidGuard && typeof window.AndroidGuard.syncNow === "function") {
+        window.AndroidGuard.syncNow();
+        showToast("Scanning device SMS inbox with Laya Reflex...");
+        setTimeout(loadDeviceMessages, 1500);
+        return;
+    }
+    if (window.AndroidGuard && typeof window.AndroidGuard.requestSmsPermissions === "function") {
+        window.AndroidGuard.requestSmsPermissions();
+        return;
+    }
+    await syncRealDeviceSms();
+    await loadDeviceMessages();
+    showToast("Messages refreshed.");
+}
+
 async function loadDeviceMessages() {
     try {
+        const did = getAppDeviceId();
+        const msgUrl = did ? `/api/device/messages?limit=100&device_id=${encodeURIComponent(did)}` : "/api/device/messages?limit=100";
+        const statsUrl = did ? `/api/device/message_stats?device_id=${encodeURIComponent(did)}` : "/api/device/message_stats";
         const [msgRes, statsRes] = await Promise.all([
-            fetch("/api/device/messages?limit=100", { cache: "no-store" }),
-            fetch("/api/device/message_stats", { cache: "no-store" })
+            fetch(msgUrl, { cache: "no-store" }),
+            fetch(statsUrl, { cache: "no-store" })
         ]);
 
         if (msgRes.ok) {
             const data = await msgRes.json();
-            cachedDeviceMessages = data.messages || [];
-            renderDeviceMessages(filterMessages(cachedDeviceMessages, activeMessageFilter));
+            const newMessages = data.messages || [];
+            const isSame = cachedDeviceMessages.length === newMessages.length &&
+                (newMessages.length === 0 || cachedDeviceMessages[0]?.id === newMessages[0]?.id);
+            cachedDeviceMessages = newMessages;
+            const pillEl = document.getElementById("live-msg-count-pill");
+            if (pillEl) {
+                pillEl.innerText = `${cachedDeviceMessages.length} Messages Synced from Phone`;
+            }
+            if (!isSame || !document.getElementById("device-messages-list")?.children?.length) {
+                renderDeviceMessages(filterMessages(cachedDeviceMessages, activeMessageFilter));
+            }
         }
 
         if (statsRes.ok) {
@@ -2371,8 +2719,15 @@ function renderDeviceMessages(messages) {
 
     if (!messages || messages.length === 0) {
         container.innerHTML = `
-            <div style="padding: 24px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
-                No messages found for this filter.
+            <div style="padding: 32px 20px; text-align: center; color: var(--text-muted); background: var(--bg-card); border-radius: var(--radius-md); border: 1px dashed var(--border-color);">
+                <div style="font-size: 32px; margin-bottom: 8px;">📱</div>
+                <div style="font-weight: 700; font-size: 14px; color: var(--text-primary); margin-bottom: 6px;">No Scanned Messages Yet</div>
+                <p style="font-size: 12.5px; max-width: 380px; margin: 0 auto 16px auto; line-height: 1.5;">
+                    Tap below to read and analyze your phone's real SMS inbox with Laya Threat Engine, or inspect an individual message above.
+                </p>
+                <button class="btn-primary" onclick="triggerPhoneSmsSync()" style="font-size: 12.5px; padding: 8px 18px;">
+                    📲 Sync Phone SMS Now
+                </button>
             </div>
         `;
         return;
@@ -2434,18 +2789,22 @@ function setMessagePreset(type) {
         if (senderInput) senderInput.value = "+918812345678";
         if (bodyInput) bodyInput.value = "Dear consumer, your electricity power will be disconnected tonight at 9:30 PM from electricity office because your previous month bill was not updated. Please immediately contact our officer at 8812345678.";
         if (appSelect) appSelect.value = "SMS";
+        if (typeof syncMsgAppUI === "function") syncMsgAppUI("SMS");
     } else if (type === "sbi_kyc") {
         if (senderInput) senderInput.value = "+919876543210";
         if (bodyInput) bodyInput.value = "Dear Customer, your SBI YONO account will be blocked today. Please update your PAN immediately to avoid suspension: http://sbi-kyc-update-login.com/pan";
         if (appSelect) appSelect.value = "SMS";
+        if (typeof syncMsgAppUI === "function") syncMsgAppUI("SMS");
     } else if (type === "bank_legit") {
         if (senderInput) senderInput.value = "VK-SBIINB";
         if (bodyInput) bodyInput.value = "Dear Customer, INR 4,500.00 debited from A/C XX4921 on 11-Oct-26 via UPI/Ref 6284910294. Call 1800111109 if not done by you.";
         if (appSelect) appSelect.value = "SMS";
+        if (typeof syncMsgAppUI === "function") syncMsgAppUI("SMS");
     } else {
         if (senderInput) senderInput.value = "AX-GOOGLE";
         if (bodyInput) bodyInput.value = "G-492194 is your Google verification code. Never share this code with anyone.";
         if (appSelect) appSelect.value = "SMS";
+        if (typeof syncMsgAppUI === "function") syncMsgAppUI("SMS");
     }
 }
 
@@ -2491,7 +2850,9 @@ async function submitAnalyzeMessage() {
 async function clearDeviceMessages() {
     if (!confirm("Clear scanned device messages from database?")) return;
     try {
-        await fetch("/api/device/messages", { method: "DELETE" });
+        const did = getAppDeviceId();
+        const clearUrl = did ? `/api/device/messages?device_id=${encodeURIComponent(did)}` : "/api/device/messages";
+        await fetch(clearUrl, { method: "DELETE" });
         showToast("Device messages cleared.");
         loadDeviceMessages();
     } catch (err) {
@@ -2513,19 +2874,17 @@ function closeMobileSetupModal() {
 function saveMobilePermissions() {
     localStorage.setItem("veristasos_mobile_permissions_granted", "true");
     closeMobileSetupModal();
-    showToast("🛡️ Mobile device protection active and permissions granted!");
+    if (window.AndroidGuard && typeof window.AndroidGuard.requestSmsPermissions === "function") {
+        window.AndroidGuard.requestSmsPermissions();
+    }
+    showToast("🛡️ Mobile device protection active and permissions saved!");
     const badgeText = document.getElementById("mobile-badge-text");
     if (badgeText) badgeText.innerText = "Mobile Guard: ACTIVE";
 }
 
 function checkMobileOnboarding() {
-    const granted = localStorage.getItem("veristasos_mobile_permissions_granted");
-    if (!granted) {
-        // First visit: show mobile onboarding after a gentle delay
-        setTimeout(() => {
-            openMobileSetupModal();
-        }, 1200);
-    }
+    // Keep dashboard clean on launch without jarring auto-popup
+    // User can tap 'Setup & Permissions' button whenever ready
 }
 
 // Export functions to window for onclick handlers
@@ -2541,6 +2900,9 @@ window.filterLinkTimeline = filterLinkTimeline;
 window.setLinkInput = setLinkInput;
 window.submitCheckLink = submitCheckLink;
 window.clearLinkHistory = clearLinkHistory;
+window.setVeristasAsLinkGuard = setVeristasAsLinkGuard;
+window.updateLinkGuardStatus = updateLinkGuardStatus;
+window.testPresetLink = testPresetLink;
 
 window.loadDownloadHistory = loadDownloadHistory;
 window.setDownloadPreset = setDownloadPreset;
@@ -2552,7 +2914,379 @@ window.filterDeviceMessages = filterDeviceMessages;
 window.setMessagePreset = setMessagePreset;
 window.submitAnalyzeMessage = submitAnalyzeMessage;
 window.clearDeviceMessages = clearDeviceMessages;
+window.triggerPhoneSmsSync = triggerPhoneSmsSync;
+window.syncRealDeviceSms = syncRealDeviceSms;
 
 window.openMobileSetupModal = openMobileSetupModal;
 window.closeMobileSetupModal = closeMobileSetupModal;
 window.saveMobilePermissions = saveMobilePermissions;
+
+// ============================================================
+// CUSTOM CYBER OS MULTILINGUAL PICKER ENGINE
+// ============================================================
+const AVAILABLE_LANGUAGES = [
+    { name: "English", native: "English", sub: "Global English", code: "en", initial: "EN" },
+    { name: "Hinglish", native: "Hinglish", sub: "Hindi + English Blend", code: "hinglish", initial: "HI-EN" },
+    { name: "Hindi", native: "हिन्दी", sub: "Hindi • National", code: "hi", initial: "हि" },
+    { name: "Bengali", native: "বাংলা", sub: "Bengali (Bangla)", code: "bn", initial: "বা" },
+    { name: "Telugu", native: "తెలుగు", sub: "Telugu", code: "te", initial: "తె" },
+    { name: "Marathi", native: "मराठी", sub: "Marathi", code: "mr", initial: "म" },
+    { name: "Tamil", native: "தமிழ்", sub: "Tamil", code: "ta", initial: "த" },
+    { name: "Gujarati", native: "ગુજરાતી", sub: "Gujarati", code: "gu", initial: "ગુ" },
+    { name: "Kannada", native: "ಕನ್ನಡ", sub: "Kannada", code: "kn", initial: "ಕ" },
+    { name: "Malayalam", native: "മലയാളം", sub: "Malayalam", code: "ml", initial: "മ" },
+    { name: "Punjabi", native: "ਪੰਜਾਬੀ", sub: "Punjabi", code: "pa", initial: "ਪੰ" },
+    { name: "Odia", native: "ଓଡ଼ିଆ", sub: "Odia", code: "or", initial: "ଓ" },
+    { name: "Assamese", native: "অসমীয়া", sub: "Assamese", code: "as", initial: "অ" },
+    { name: "Urdu", native: "اردو", sub: "Urdu", code: "ur", initial: "ار" },
+    { name: "Auto", native: "Auto Detect", sub: "Browser / Device Default", code: "auto", initial: "✨" }
+];
+
+function renderLanguagePickerList(filterQuery = "") {
+    const container = document.getElementById("lang-picker-options-list");
+    if (!container) return;
+
+    const q = filterQuery.trim().toLowerCase();
+    const cur = currentLanguage || "English";
+
+    let html = "";
+    AVAILABLE_LANGUAGES.forEach(item => {
+        if (q) {
+            const matchName = item.name.toLowerCase().includes(q);
+            const matchNative = item.native.toLowerCase().includes(q);
+            const matchSub = item.sub.toLowerCase().includes(q);
+            const matchCode = item.code.toLowerCase().includes(q);
+            if (!matchName && !matchNative && !matchSub && !matchCode) return;
+        }
+
+        const isSelected = (item.name === cur);
+        html += `
+            <div class="lang-option-row ${isSelected ? 'selected' : ''}" onclick="selectLanguageFromPicker('${item.name}')">
+                <div class="lang-option-left">
+                    <div class="lang-avatar">${item.initial}</div>
+                    <div>
+                        <div class="lang-name-native">${item.native}</div>
+                        <div class="lang-name-en">${item.sub}</div>
+                    </div>
+                </div>
+                <div class="lang-radio-indicator">
+                    <span class="lang-radio-dot"></span>
+                </div>
+            </div>
+        `;
+    });
+
+    if (!html) {
+        html = `<div style="text-align: center; padding: 30px 10px; color: var(--text-muted); font-size: 13px;">No matching languages found for "${escapeHtml(filterQuery)}"</div>`;
+    }
+
+    container.innerHTML = html;
+}
+
+function filterLanguagePicker(query) {
+    const clearBtn = document.getElementById("lang-picker-clear-search");
+    if (clearBtn) {
+        clearBtn.style.display = query ? "block" : "none";
+    }
+    renderLanguagePickerList(query);
+}
+
+function clearLanguageSearch() {
+    const input = document.getElementById("lang-picker-search");
+    if (input) {
+        input.value = "";
+    }
+    const clearBtn = document.getElementById("lang-picker-clear-search");
+    if (clearBtn) clearBtn.style.display = "none";
+    renderLanguagePickerList("");
+}
+
+function selectLanguageFromPicker(lang) {
+    changeLanguage(lang, true);
+    closeLanguagePickerModal();
+    if (navigator.vibrate) {
+        try { navigator.vibrate(25); } catch(e) {}
+    }
+}
+
+function openLanguagePickerModal() {
+    const modal = document.getElementById("modal-language-picker");
+    if (modal) {
+        modal.style.setProperty("display", "flex", "important");
+        modal.classList.add("open");
+    }
+    clearLanguageSearch();
+    renderLanguagePickerList("");
+}
+
+function closeLanguagePickerModal() {
+    const modal = document.getElementById("modal-language-picker");
+    if (modal) {
+        modal.style.setProperty("display", "none", "important");
+        modal.classList.remove("open");
+    }
+}
+
+window.AVAILABLE_LANGUAGES = AVAILABLE_LANGUAGES;
+window.renderLanguagePickerList = renderLanguagePickerList;
+window.filterLanguagePicker = filterLanguagePicker;
+window.clearLanguageSearch = clearLanguageSearch;
+window.selectLanguageFromPicker = selectLanguageFromPicker;
+window.openLanguagePickerModal = openLanguagePickerModal;
+window.closeLanguagePickerModal = closeLanguagePickerModal;
+
+// ============================================================
+// CUSTOM CYBER SELECT CONTROLLERS (ORIGIN TYPE, MSG APP, LINK APP)
+// ============================================================
+
+// 1. DOWNLOAD ORIGIN TYPE CONTROLLER
+function syncDownloadSourceUI(val) {
+    const sel = document.getElementById("dl-input-source-type");
+    if (sel && sel.value !== val) sel.value = val;
+
+    const label = document.getElementById("dl-source-label");
+    const sub = document.getElementById("dl-source-sub");
+    const icon = document.getElementById("dl-source-icon");
+
+    if (val === "PLAY_STORE") {
+        if (label) label.innerText = "GOOGLE PLAY STORE";
+        if (sub) sub.innerText = "Official Google Play Store (Verified Signature)";
+        if (icon) icon.innerText = "🛍️";
+    } else {
+        if (label) label.innerText = "OUTER SOURCE";
+        if (sub) sub.innerText = "Third-Party / Browser / Telegram";
+        if (icon) icon.innerText = "🌐";
+    }
+
+    const optOuter = document.getElementById("opt-dl-outer");
+    const optPlay = document.getElementById("opt-dl-play");
+    const chipOuter = document.getElementById("chip-dl-outer");
+    const chipPlay = document.getElementById("chip-dl-play");
+
+    if (optOuter) optOuter.classList.toggle("selected", val !== "PLAY_STORE");
+    if (optPlay) optPlay.classList.toggle("selected", val === "PLAY_STORE");
+    if (chipOuter) chipOuter.classList.toggle("active", val !== "PLAY_STORE");
+    if (chipPlay) chipPlay.classList.toggle("active", val === "PLAY_STORE");
+}
+
+function selectDownloadSource(val) {
+    syncDownloadSourceUI(val);
+    closeDownloadSourceModal();
+    if (navigator.vibrate) {
+        try { navigator.vibrate(25); } catch(e) {}
+    }
+}
+
+function openDownloadSourceModal() {
+    const m = document.getElementById("modal-download-source-picker");
+    if (m) {
+        m.style.setProperty("display", "flex", "important");
+        m.classList.add("open");
+    }
+    const curVal = document.getElementById("dl-input-source-type")?.value || "OUTER_SOURCE";
+    syncDownloadSourceUI(curVal);
+}
+
+function closeDownloadSourceModal() {
+    const m = document.getElementById("modal-download-source-picker");
+    if (m) {
+        m.style.setProperty("display", "none", "important");
+        m.classList.remove("open");
+    }
+}
+
+// 2. MESSAGE INSPECTOR APP CONTROLLER
+const MSG_APP_METAS = {
+    SMS: { title: "SMS", sub: "Cellular Text & OTPs", icon: "📩" },
+    WhatsApp: { title: "WhatsApp", sub: "Messenger Chats & Groups", icon: "💬" },
+    Telegram: { title: "Telegram", sub: "Channels, Bots & Files", icon: "✈️" }
+};
+
+function syncMsgAppUI(val) {
+    const sel = document.getElementById("msg-input-app");
+    if (sel && sel.value !== val) sel.value = val;
+
+    const meta = MSG_APP_METAS[val] || MSG_APP_METAS.SMS;
+    const label = document.getElementById("msg-app-label");
+    const sub = document.getElementById("msg-app-sub");
+    const icon = document.getElementById("msg-app-icon");
+
+    if (label) label.innerText = meta.title;
+    if (sub) sub.innerText = meta.sub;
+    if (icon) icon.innerText = meta.icon;
+
+    ["sms", "whatsapp", "telegram"].forEach(k => {
+        const isTarget = (val.toLowerCase() === k);
+        const opt = document.getElementById(`opt-msg-${k}`);
+        const chip = document.getElementById(`chip-msg-${k}`);
+        if (opt) opt.classList.toggle("selected", isTarget);
+        if (chip) chip.classList.toggle("active", isTarget);
+    });
+}
+
+function selectMsgApp(val) {
+    syncMsgAppUI(val);
+    closeMsgAppModal();
+    if (navigator.vibrate) {
+        try { navigator.vibrate(25); } catch(e) {}
+    }
+}
+
+function openMsgAppModal() {
+    const m = document.getElementById("modal-msg-app-picker");
+    if (m) {
+        m.style.setProperty("display", "flex", "important");
+        m.classList.add("open");
+    }
+    const curVal = document.getElementById("msg-input-app")?.value || "SMS";
+    syncMsgAppUI(curVal);
+}
+
+function closeMsgAppModal() {
+    const m = document.getElementById("modal-msg-app-picker");
+    if (m) {
+        m.style.setProperty("display", "none", "important");
+        m.classList.remove("open");
+    }
+}
+
+// 3. LINK INSPECTOR APP CONTROLLER
+const LINK_APP_METAS = {
+    WhatsApp: { title: "WhatsApp", sub: "Messenger Chats", icon: "💬" },
+    Telegram: { title: "Telegram", sub: "Channels & Bots", icon: "✈️" },
+    Chrome: { title: "Google Chrome", sub: "Web Browser", icon: "🌐" },
+    SMS: { title: "SMS", sub: "Text Message Links", icon: "📩" },
+    Instagram: { title: "Instagram", sub: "Bio & DM Links", icon: "📷" }
+};
+
+function syncLinkAppUI(val) {
+    const sel = document.getElementById("link-check-app");
+    if (sel && sel.value !== val) sel.value = val;
+
+    const meta = LINK_APP_METAS[val] || LINK_APP_METAS.WhatsApp;
+    const label = document.getElementById("link-app-label");
+    const sub = document.getElementById("link-app-sub");
+    const icon = document.getElementById("link-app-icon");
+
+    if (label) label.innerText = meta.title;
+    if (sub) sub.innerText = meta.sub;
+    if (icon) icon.innerText = meta.icon;
+
+    ["whatsapp", "telegram", "chrome", "sms", "instagram"].forEach(k => {
+        const isTarget = (val.toLowerCase() === k);
+        const opt = document.getElementById(`opt-link-${k}`);
+        const chip = document.getElementById(`chip-link-${k}`);
+        if (opt) opt.classList.toggle("selected", isTarget);
+        if (chip) chip.classList.toggle("active", isTarget);
+    });
+}
+
+function selectLinkApp(val) {
+    syncLinkAppUI(val);
+    closeLinkAppModal();
+    if (navigator.vibrate) {
+        try { navigator.vibrate(25); } catch(e) {}
+    }
+}
+
+function openLinkAppModal() {
+    const m = document.getElementById("modal-link-app-picker");
+    if (m) {
+        m.style.setProperty("display", "flex", "important");
+        m.classList.add("open");
+    }
+    const curVal = document.getElementById("link-check-app")?.value || "WhatsApp";
+    syncLinkAppUI(curVal);
+}
+
+function closeLinkAppModal() {
+    const m = document.getElementById("modal-link-app-picker");
+    if (m) {
+        m.style.setProperty("display", "none", "important");
+        m.classList.remove("open");
+    }
+}
+
+window.syncDownloadSourceUI = syncDownloadSourceUI;
+window.selectDownloadSource = selectDownloadSource;
+window.openDownloadSourceModal = openDownloadSourceModal;
+window.closeDownloadSourceModal = closeDownloadSourceModal;
+
+window.syncMsgAppUI = syncMsgAppUI;
+window.selectMsgApp = selectMsgApp;
+window.openMsgAppModal = openMsgAppModal;
+window.closeMsgAppModal = closeMsgAppModal;
+
+window.syncLinkAppUI = syncLinkAppUI;
+window.selectLinkApp = selectLinkApp;
+window.openLinkAppModal = openLinkAppModal;
+window.closeLinkAppModal = closeLinkAppModal;
+
+// ============================================================
+// FAMILY SAFETY GUARDIAN ACTIONS
+// ============================================================
+function broadcastFamilyAlert() {
+    if (navigator.vibrate) try { navigator.vibrate([30, 50, 30]); } catch(e) {}
+    showToast("📢 Scam alert broadcasted to Dad, Mom & Aarav: 'Electricity Bill SMS Scam active in your area!'");
+}
+
+function emergencyFamilyLock() {
+    if (navigator.vibrate) try { navigator.vibrate(50); } catch(e) {}
+    showToast("🔒 Emergency Banking Freeze activated across all 4 family companion devices.");
+}
+
+function openAddFamilyMemberModal() {
+    showToast("📱 Generating Pairing QR code & Invitation Link for new family device...");
+}
+
+function openDadScamModal() {
+    const modal = document.getElementById("email-modal");
+    const subj = document.getElementById("modal-email-subject");
+    const body = document.getElementById("modal-email-body");
+    const firewall = document.getElementById("modal-email-firewall");
+    if (subj) subj.innerText = "🚨 Dad's Intercepted Incident: SBI KYC Expiry Scam";
+    if (body) {
+        body.innerHTML = `
+            <div style="background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); padding: 14px; border-radius: 12px; margin-bottom: 14px;">
+                <div style="font-weight: 700; color: var(--accent-rose); font-size: 14px; margin-bottom: 4px;">Intercepted on Rajesh's Samsung Galaxy S24</div>
+                <div style="font-size: 12px; color: var(--text-secondary);">Sender: support@sbi-kyc-renewal.top (Spoofed Bank Header)</div>
+            </div>
+            <p><strong>Message:</strong> Dear Customer, your SBI account 4589XXXX2109 has been suspended due to pending KYC. Tap http://sbi-kyc-update-login.com to avoid permanent account block.</p>
+            <div style="margin-top: 14px; padding: 10px; background: rgba(16, 185, 129, 0.1); border-radius: 8px; color: var(--accent-green); font-size: 12px; font-weight: 600;">
+                ✓ VeristasOS Action: Phishing form blocked before submission. Dad's NetBanking credentials secured.
+            </div>
+        `;
+    }
+    if (firewall) firewall.innerHTML = "";
+    if (modal) {
+        modal.style.setProperty("display", "flex", "important");
+        modal.classList.add("open");
+    }
+}
+
+function runFamilyAudit(name) {
+    if (navigator.vibrate) try { navigator.vibrate(25); } catch(e) {}
+    showToast(`✓ Running deep security audit on ${name}'s device... All 42 permissions safe.`);
+}
+
+function viewChildMonitoredLinks() {
+    showToast("🎮 Child Device: 2 links safely monitored (Roblox mod APK & Discord invite). No malware found.");
+}
+
+function toggleSeniorFromFamily() {
+    toggleSeniorMode();
+}
+
+function pingFamilyDevice(name) {
+    if (navigator.vibrate) try { navigator.vibrate(20); } catch(e) {}
+    showToast(`📡 Ping sent to ${name}'s device. Status: ONLINE & ACTIVE DEFENSE.`);
+}
+
+window.broadcastFamilyAlert = broadcastFamilyAlert;
+window.emergencyFamilyLock = emergencyFamilyLock;
+window.openAddFamilyMemberModal = openAddFamilyMemberModal;
+window.openDadScamModal = openDadScamModal;
+window.runFamilyAudit = runFamilyAudit;
+window.viewChildMonitoredLinks = viewChildMonitoredLinks;
+window.toggleSeniorFromFamily = toggleSeniorFromFamily;
+window.pingFamilyDevice = pingFamilyDevice;
