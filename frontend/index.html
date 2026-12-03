@@ -3,28 +3,18 @@
 
 <head>
     <meta charset="UTF-8">
- 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="VeristasOS">
     <meta name="screen-orientation" content="portrait">
     <meta name="x5-orientation" content="portrait">
-    <link rel="manifest" href="manifest.json">
     <meta name="description"
         content="VeristasOS — Your AI Saathi. Safety-first personal AI agent for digital trust, privacy protection, and permission-controlled autonomous actions.">
-    <meta name="theme-color" content="#0f1015">
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="VeristasOS — Your AI Saathi. Safety-first personal AI agent for digital trust, privacy protection, and permission-controlled autonomous actions.">
     <meta name="theme-color" content="#00f0ff">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="VeristasOS">
-    <meta name="mobile-web-app-capable" content="yes">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
- main
     <title>VeristasOS — Your AI Saathi</title>
 
     <script>
@@ -1364,52 +1354,9 @@
             to { opacity: 1; transform: scale(1) translateY(0); }
         }
 
- Rishabh
         .sheet-drag-handle {
             display: none;
         }
-
-        <div class="footer-text" style="font-size: 11px; color: var(--text-muted); padding: 10px 0; border-top: 1px solid var(--border-color);">
-            VeristasOS v1.0 • College Evaluation Demo
-        </div>
-    </aside>
-
-    <!-- MAIN CONTENT CONTAINER -->
-    <main class="main-content">
-        <!-- TOPBAR -->
-        <header class="topbar">
-            <!-- Mobile hamburger menu button -->
-            <button class="btn-mobile-menu" id="btn-mobile-menu" onclick="toggleMobileMenu()" title="Menu">☰</button>
-
-            <div class="topbar-title">
-                <span id="current-view-title">Good afternoon 👋</span>
-                <span style="font-size: 12px; color: var(--text-muted);">| Aap busy ho. Saathi sambhal lega.</span>
-            </div>
-            <div class="topbar-actions">
-                <!-- MULTILINGUAL LANGUAGE SELECTOR -->
-                <select class="select-lang" id="select-language" onchange="changeLanguage(this.value)">
-                    <option value="English">🌐 English</option>
-                    <option value="Hinglish">🌐 Hinglish</option>
-                    <option value="Hindi">🌐 हिन्दी (Hindi)</option>
-                    <option value="Bengali">🌐 বাংলা (Bengali)</option>
-                    <option value="Telugu">🌐 తెలుగు (Telugu)</option>
-                    <option value="Marathi">🌐 मराठी (Marathi)</option>
-                    <option value="Tamil">🌐 தமிழ் (Tamil)</option>
-                    <option value="Gujarati">🌐 ગુજરાતી (Gujarati)</option>
-                    <option value="Kannada">🌐 ಕನ್ನಡ (Kannada)</option>
-                    <option value="Malayalam">🌐 മലയാളം (Malayalam)</option>
-                    <option value="Punjabi">🌐 ਪੰਜਾਬੀ (Punjabi)</option>
-                    <option value="Odia">🌐 ଓଡ଼ିଆ (Odia)</option>
-                    <option value="Assamese">🌐 অসমীয়া (Assamese)</option>
-                    <option value="Urdu">🌐 اردو (Urdu)</option>
-                    <option value="Auto">🌐 Auto Detect</option>
-                </select>
-
-                <!-- THEME TOGGLE SWITCH -->
-                <button class="btn-theme-toggle" id="toggle-theme" onclick="toggleTheme()">
-                    <span id="theme-icon">🌙</span> <span id="theme-text">Dark</span>
-                </button>
- main
 
         .chat-history-header {
             display: flex;
@@ -3955,6 +3902,10 @@
                         <span class="nav-icon-badge" style="background: rgba(236, 72, 153, 0.12); color: #ec4899;">🧠</span>
                         <span class="nav-text" data-i18n="nav_trust_lens">Trust Lens</span>
                     </li>
+                    <li class="nav-item" data-target="view-deepfake" title="Deepfake Shield (Image & Video)">
+                        <span class="nav-icon-badge" style="background: rgba(6, 182, 212, 0.14); color: #06b6d4;">🎭</span>
+                        <span class="nav-text">Deepfake Shield</span>
+                    </li>
                     <li class="nav-item" data-target="view-scam-shield" title="Scam Shield">
                         <span class="nav-icon-badge" style="background: rgba(244, 63, 94, 0.12); color: #f43f5e;">🚨</span>
                         <span class="nav-text" data-i18n="nav_scam_shield">Scam Shield</span>
@@ -4206,6 +4157,18 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- STAT 5: DEEPSHIELD DEEPFAKE LAB -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-deepfake')">
+                        <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4;">🎭</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-deepfake-val">DeepShield AI</div>
+                            <div class="stat-lbl">Deepfake Image &amp; Video</div>
+                            <div style="font-size: 11px; margin-top: 4px; color: var(--accent-cyan); font-weight: 600;" id="stat-home-deepfake-status">
+                                EfficientNet-B0 · Grad-CAM
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- LIVE ACTIVITY FEEDS (2-COLUMN GRID) -->
@@ -4298,6 +4261,102 @@
                 </div>
 
                 <div id="trust-lens-output-container"></div>
+            </div>
+
+            <!-- VIEW 2B: DEEPSHIELD DEEPFAKE DETECTION LAB -->
+            <div id="view-deepfake" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <h2 style="margin: 0;">🎭 Deepfake Shield (DeepShield AI)</h2>
+                            <span class="badge badge-green" id="deepfake-engine-badge" style="font-size: 11px; padding: 4px 10px;">⏳ Checking Engine...</span>
+                        </div>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 6px;">
+                            Offline EfficientNet-B0 CNN, 2D FFT spectral inspection, OpenCV face verification, and Grad-CAM visual heatmaps for images &amp; videos.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="quick-btn" id="btn-deepfake-download-model" style="display: none;" onclick="downloadDeepfakeModel()">⬇️ Download Neural Weights (16 MB)</button>
+                        <button class="quick-btn" onclick="refreshDeepfakeStatus()">🔄 Refresh Status</button>
+                    </div>
+                </div>
+
+                <!-- Sub-tabs: Image vs Video -->
+                <div class="quick-actions-bar" style="margin-bottom: 16px;">
+                    <button class="quick-btn active" id="df-tab-btn-image" onclick="switchDeepfakeSubtab('image')">📷 Image Deepfake Check</button>
+                    <button class="quick-btn" id="df-tab-btn-video" onclick="switchDeepfakeSubtab('video')">🎬 Video Deepfake Check</button>
+                </div>
+
+                <!-- IMAGE SUB-TAB -->
+                <div id="df-panel-image">
+                    <div class="card-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 14px;">Upload Face Image (JPG, PNG, WEBP)</div>
+                                <div style="font-size: 12px; color: var(--text-muted);">Processed locally on your VeristasOS backend — no third-party cloud uploads.</div>
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button class="quick-btn" onclick="runDeepfakeDemoImage('real')">✅ Demo Sample A (Real)</button>
+                                <button class="quick-btn" onclick="runDeepfakeDemoImage('fake')">🚨 Demo Sample B (Fake)</button>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px;">
+                            <input type="file" id="df-image-input" accept="image/jpeg,image/png,image/webp" class="search-input" style="flex: 1; min-width: 220px; padding: 10px;">
+                            <button class="btn-send" id="btn-df-analyze-image" onclick="runDeepfakeImageUpload()">🔍 Analyze Image</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 12.5px;">
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-img-gradcam" checked>
+                                <span>🔥 Highlight suspicious regions (Grad-CAM)</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-img-crop-face">
+                                <span>👤 Auto-crop largest face</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <span>Heatmap opacity: <b id="df-img-alpha-val">0.50</b></span>
+                                <input type="range" id="df-img-alpha" min="0.1" max="0.9" step="0.05" value="0.5"
+                                    oninput="document.getElementById('df-img-alpha-val').innerText = Number(this.value).toFixed(2)">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="df-image-output"></div>
+                </div>
+
+                <!-- VIDEO SUB-TAB -->
+                <div id="df-panel-video" style="display: none;">
+                    <div class="card-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 14px;">Upload Video Clip (MP4, AVI, MOV, WEBM)</div>
+                                <div style="font-size: 12px; color: var(--text-muted);">Samples evenly spaced frames, aggregates majority vote, and highlights suspicious frames.</div>
+                            </div>
+                            <button class="quick-btn" onclick="runDeepfakeDemoVideo()">🎬 Try Demo Video (8 Frames)</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px;">
+                            <input type="file" id="df-video-input" accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm" class="search-input" style="flex: 1; min-width: 220px; padding: 10px;">
+                            <button class="btn-send" id="btn-df-analyze-video" onclick="runDeepfakeVideoUpload()">🎬 Analyze Video</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 12.5px;">
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <span>Frames to sample: <b id="df-vid-frames-val">16</b></span>
+                                <input type="range" id="df-vid-frames" min="4" max="32" step="4" value="16"
+                                    oninput="document.getElementById('df-vid-frames-val').innerText = this.value">
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-vid-gradcam" checked>
+                                <span>🔥 Grad-CAM on suspicious frames</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="df-video-output"></div>
+                </div>
             </div>
 
             <!-- VIEW 3: INDIA-FIRST SCAM SHIELD -->
@@ -6029,11 +6088,8 @@
     </nav>
 
 
-    <script src="i18n.js?v=5.2"></script>
-    <script src="app.js?v=5.2"></script>
-
-<script src="i18n.js"></script>
-<script src="app.js"></script>
+    <script src="i18n.js?v=5.3"></script>
+    <script src="app.js?v=5.3"></script>
 
 <!-- SIDEBAR BACKDROP (mobile) -->
 <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeMobileMenu()"></div>

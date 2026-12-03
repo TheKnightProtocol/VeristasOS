@@ -103,4 +103,58 @@ class ApiService {
     }
     return null;
   }
+
+  /// Fetches DeepShield Deepfake engine status
+  static Future<Map<String, dynamic>?> getDeepfakeStatus() async {
+    try {
+      final res = await _client.get(
+        Uri.parse('$baseUrl/api/deepfake/status'),
+        headers: {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200) {
+        return jsonDecode(utf8.decode(res.bodyBytes));
+      }
+    } catch (e) {
+      debugPrint('Error fetching deepfake status: $e');
+    }
+    return null;
+  }
+
+  /// Runs DeepShield demo image ('real' or 'fake') with Grad-CAM
+  static Future<Map<String, dynamic>?> runDeepfakeDemoImage(
+    String sampleType, {
+    bool gradcam = true,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$baseUrl/api/deepfake/demo/$sampleType?gradcam=$gradcam'),
+        headers: {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 30));
+      if (res.statusCode == 200) {
+        return jsonDecode(utf8.decode(res.bodyBytes));
+      }
+    } catch (e) {
+      debugPrint('Error running deepfake demo image: $e');
+    }
+    return null;
+  }
+
+  /// Runs DeepShield 8-frame demo video analysis
+  static Future<Map<String, dynamic>?> runDeepfakeDemoVideo({
+    int numFrames = 8,
+    bool gradcam = true,
+  }) async {
+    try {
+      final res = await _client.post(
+        Uri.parse('$baseUrl/api/deepfake/demo-video?num_frames=$numFrames&gradcam=$gradcam'),
+        headers: {'Accept': 'application/json'},
+      ).timeout(const Duration(seconds: 60));
+      if (res.statusCode == 200) {
+        return jsonDecode(utf8.decode(res.bodyBytes));
+      }
+    } catch (e) {
+      debugPrint('Error running deepfake demo video: $e');
+    }
+    return null;
+  }
 }

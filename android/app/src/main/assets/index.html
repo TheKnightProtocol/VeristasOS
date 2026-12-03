@@ -7,12 +7,14 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="VeristasOS">
     <meta name="screen-orientation" content="portrait">
     <meta name="x5-orientation" content="portrait">
-    <link rel="manifest" href="manifest.json">
     <meta name="description"
         content="VeristasOS — Your AI Saathi. Safety-first personal AI agent for digital trust, privacy protection, and permission-controlled autonomous actions.">
-    <meta name="theme-color" content="#0f1015">
+    <meta name="theme-color" content="#00f0ff">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <title>VeristasOS — Your AI Saathi</title>
 
     <script>
@@ -91,6 +93,84 @@
             background-color: var(--bg-workspace);
             color: var(--text-primary);
             overflow: hidden;
+        }
+
+        /* MOBILE HAMBURGER BUTTON */
+        .btn-mobile-menu {
+            display: none;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .btn-mobile-menu:hover {
+            background: var(--bg-hover);
+        }
+
+        /* SIDEBAR BACKDROP OVERLAY (mobile) */
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 49;
+            backdrop-filter: blur(2px);
+        }
+
+        .sidebar-backdrop.active {
+            display: block;
+        }
+
+        /* MOBILE BOTTOM NAV BAR */
+        .mobile-bottom-nav {
+            display: none;
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--bg-sidebar);
+            border-top: 1px solid var(--border-color);
+            z-index: 60;
+            padding: 6px 4px;
+            padding-bottom: max(6px, env(safe-area-inset-bottom));
+        }
+
+        .mobile-bottom-nav-inner {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+
+        .mobile-nav-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 10px;
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 10px;
+            transition: all 0.2s ease;
+            min-width: 52px;
+        }
+
+        .mobile-nav-btn .mnav-icon { font-size: 20px; }
+
+        .mobile-nav-btn.active {
+            color: var(--accent-cyan);
+            background: rgba(0,240,255,0.08);
         }
 
         .app-layout {
@@ -306,6 +386,7 @@
             padding: 0 24px;
             background-color: var(--bg-sidebar);
             flex-shrink: 0;
+            gap: 8px;
         }
 
         .topbar-title {
@@ -385,6 +466,8 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
         }
 
         .hero-text h1 {
@@ -582,6 +665,8 @@
             align-items: center;
             cursor: pointer;
             transition: all 0.2s ease;
+            flex-wrap: wrap;
+            gap: 10px;
         }
 
         .inbox-card:hover {
@@ -628,7 +713,7 @@
         .chat-container {
             display: flex;
             flex-direction: column;
-            height: calc(100vh - 120px);
+            height: calc(100vh - 60px);
             background: var(--bg-card);
             border: 1px solid var(--border-color);
             border-radius: var(--radius-lg);
@@ -916,6 +1001,303 @@
             font-weight: 600;
             outline: none;
             cursor: pointer;
+        }
+
+        /* ======================================================
+           COMPREHENSIVE MOBILE RESPONSIVE STYLES
+           ====================================================== */
+
+        /* Tablet (max 900px) */
+        @media (max-width: 900px) {
+            :root {
+                --sidebar-width: 220px;
+            }
+
+            .topbar {
+                padding: 0 16px;
+            }
+
+            .workspace-view {
+                padding: 16px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            }
+
+            .modal-card {
+                width: 95%;
+                padding: 20px;
+            }
+        }
+
+        /* Mobile (max 768px) - Main breakpoint */
+        @media (max-width: 768px) {
+            html, body { overflow: hidden; }
+
+            .app-layout {
+                flex-direction: column;
+            }
+
+            /* Hide desktop sidebar, show as drawer */
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                height: 100%;
+                z-index: 50;
+                transform: translateX(-100%);
+                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                width: 260px !important;
+                padding: 16px;
+                overflow-y: auto;
+            }
+
+            .sidebar.mobile-open {
+                transform: translateX(0);
+                box-shadow: 4px 0 24px rgba(0,0,0,0.5);
+            }
+
+            /* Always show sidebar text content (no collapsed mode on mobile) */
+            .sidebar.collapsed .nav-text,
+            .sidebar.collapsed .brand-text,
+            .sidebar.collapsed .footer-text {
+                display: unset !important;
+            }
+
+            /* Show mobile hamburger button */
+            .btn-mobile-menu {
+                display: flex;
+            }
+
+            /* Hide desktop sidebar toggle */
+            .btn-sidebar-toggle:not(.modal-close-btn) {
+                display: none;
+            }
+
+            /* Topbar adjustments */
+            .topbar {
+                padding: 0 12px;
+                height: 54px;
+                gap: 6px;
+            }
+
+            .topbar-title {
+                font-size: 13px;
+                flex: 1;
+                min-width: 0;
+            }
+
+            .topbar-title span:last-child {
+                display: none;
+            }
+
+            /* Topbar actions: hide text labels on small screens */
+            .topbar-actions {
+                gap: 6px;
+                flex-shrink: 0;
+            }
+
+            .btn-theme-toggle #theme-text {
+                display: none;
+            }
+
+            .btn-mode-toggle #senior-mode-text {
+                display: none;
+            }
+
+            .btn-theme-toggle, .btn-mode-toggle {
+                padding: 6px 10px;
+                font-size: 14px;
+            }
+
+            .select-lang {
+                max-width: 80px;
+                font-size: 11px;
+                padding: 5px 8px;
+            }
+
+            /* Main content: full width */
+            .main-content {
+                width: 100%;
+                height: 100vh;
+            }
+
+            /* Workspace views padding */
+            .workspace-view {
+                padding: 14px 12px;
+                padding-bottom: 80px; /* Space for bottom nav */
+            }
+
+            /* Chat workspace: account for bottom nav */
+            .chat-container {
+                height: calc(100vh - 54px - 72px);
+            }
+
+            /* Hero section: stack vertically */
+            .daily-brief-hero {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 18px;
+            }
+
+            .hero-text h1 {
+                font-size: 18px;
+            }
+
+            .safety-meter-box {
+                width: 100%;
+                text-align: left;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
+
+            .safety-score-num {
+                font-size: 22px;
+            }
+
+            /* Stats grid: 2 columns */
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+
+            .stat-card {
+                padding: 14px;
+                gap: 10px;
+            }
+
+            .stat-val { font-size: 18px; }
+
+            /* Quick actions: horizontal scroll */
+            .quick-actions-bar {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                padding-bottom: 4px;
+                scrollbar-width: none;
+            }
+            .quick-actions-bar::-webkit-scrollbar { display: none; }
+
+            .quick-btn {
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: 12px;
+                padding: 8px 14px;
+            }
+
+            /* Inbox cards */
+            .inbox-card {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .inbox-card .badge {
+                margin-top: 4px;
+            }
+
+            /* Chat input bar */
+            .chat-input-bar {
+                padding: 10px 12px;
+                gap: 8px;
+            }
+
+            .chat-input {
+                font-size: 13px;
+                padding: 10px 12px;
+            }
+
+            .btn-send {
+                padding: 0 16px;
+                font-size: 13px;
+                white-space: nowrap;
+            }
+
+            /* Chat message bubbles */
+            .msg-bubble {
+                max-width: 90%;
+                font-size: 13px;
+                padding: 12px 14px;
+            }
+
+            /* Permission rows: stack vertically */
+            [style*="display: flex; justify-content: space-between; align-items: center; padding: 14px"] {
+                flex-direction: column;
+                align-items: flex-start !important;
+                gap: 10px;
+            }
+
+            .perm-select {
+                width: 100%;
+            }
+
+            /* Profile name input row */
+            [style*="display: flex; gap: 10px; max-width: 450px"] {
+                flex-direction: column;
+            }
+
+            /* Modal full screen on mobile */
+            .modal-overlay {
+                align-items: flex-end;
+                padding: 0;
+            }
+
+            .modal-card {
+                width: 100%;
+                max-width: 100%;
+                border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+                max-height: 90vh;
+                padding: 20px;
+            }
+
+            /* Toast bottom offset for bottom nav */
+            .toast-banner {
+                bottom: 84px;
+                right: 12px;
+                left: 12px;
+                text-align: center;
+            }
+
+            /* Show mobile bottom nav */
+            .mobile-bottom-nav {
+                display: block;
+            }
+
+            /* Card panels */
+            .card-panel {
+                padding: 16px;
+            }
+        }
+
+        /* Small phones (max 480px) */
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .hero-text h1 {
+                font-size: 16px;
+            }
+
+            .topbar-title {
+                font-size: 12px;
+            }
+
+            .workspace-view {
+                padding: 10px;
+                padding-bottom: 80px;
+            }
+
+            .card-panel {
+                padding: 12px;
+            }
+
+            .select-lang {
+                max-width: 60px;
+                font-size: 10px;
+            }
         }
 
         /* MODAL DIALOGS */
@@ -3520,6 +3902,10 @@
                         <span class="nav-icon-badge" style="background: rgba(236, 72, 153, 0.12); color: #ec4899;">🧠</span>
                         <span class="nav-text" data-i18n="nav_trust_lens">Trust Lens</span>
                     </li>
+                    <li class="nav-item" data-target="view-deepfake" title="Deepfake Shield (Image & Video)">
+                        <span class="nav-icon-badge" style="background: rgba(6, 182, 212, 0.14); color: #06b6d4;">🎭</span>
+                        <span class="nav-text">Deepfake Shield</span>
+                    </li>
                     <li class="nav-item" data-target="view-scam-shield" title="Scam Shield">
                         <span class="nav-icon-badge" style="background: rgba(244, 63, 94, 0.12); color: #f43f5e;">🚨</span>
                         <span class="nav-text" data-i18n="nav_scam_shield">Scam Shield</span>
@@ -3771,6 +4157,18 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- STAT 5: DEEPSHIELD DEEPFAKE LAB -->
+                    <div class="stat-card" style="cursor: pointer; transition: transform 0.2s ease, border-color 0.2s ease;" onclick="switchView('view-deepfake')">
+                        <div class="stat-icon" style="background: rgba(6, 182, 212, 0.15); color: #06b6d4;">🎭</div>
+                        <div style="flex: 1;">
+                            <div class="stat-val" id="stat-home-deepfake-val">DeepShield AI</div>
+                            <div class="stat-lbl">Deepfake Image &amp; Video</div>
+                            <div style="font-size: 11px; margin-top: 4px; color: var(--accent-cyan); font-weight: 600;" id="stat-home-deepfake-status">
+                                EfficientNet-B0 · Grad-CAM
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- LIVE ACTIVITY FEEDS (2-COLUMN GRID) -->
@@ -3863,6 +4261,102 @@
                 </div>
 
                 <div id="trust-lens-output-container"></div>
+            </div>
+
+            <!-- VIEW 2B: DEEPSHIELD DEEPFAKE DETECTION LAB -->
+            <div id="view-deepfake" class="workspace-view">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <h2 style="margin: 0;">🎭 Deepfake Shield (DeepShield AI)</h2>
+                            <span class="badge badge-green" id="deepfake-engine-badge" style="font-size: 11px; padding: 4px 10px;">⏳ Checking Engine...</span>
+                        </div>
+                        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 6px;">
+                            Offline EfficientNet-B0 CNN, 2D FFT spectral inspection, OpenCV face verification, and Grad-CAM visual heatmaps for images &amp; videos.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <button class="quick-btn" id="btn-deepfake-download-model" style="display: none;" onclick="downloadDeepfakeModel()">⬇️ Download Neural Weights (16 MB)</button>
+                        <button class="quick-btn" onclick="refreshDeepfakeStatus()">🔄 Refresh Status</button>
+                    </div>
+                </div>
+
+                <!-- Sub-tabs: Image vs Video -->
+                <div class="quick-actions-bar" style="margin-bottom: 16px;">
+                    <button class="quick-btn active" id="df-tab-btn-image" onclick="switchDeepfakeSubtab('image')">📷 Image Deepfake Check</button>
+                    <button class="quick-btn" id="df-tab-btn-video" onclick="switchDeepfakeSubtab('video')">🎬 Video Deepfake Check</button>
+                </div>
+
+                <!-- IMAGE SUB-TAB -->
+                <div id="df-panel-image">
+                    <div class="card-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 14px;">Upload Face Image (JPG, PNG, WEBP)</div>
+                                <div style="font-size: 12px; color: var(--text-muted);">Processed locally on your VeristasOS backend — no third-party cloud uploads.</div>
+                            </div>
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button class="quick-btn" onclick="runDeepfakeDemoImage('real')">✅ Demo Sample A (Real)</button>
+                                <button class="quick-btn" onclick="runDeepfakeDemoImage('fake')">🚨 Demo Sample B (Fake)</button>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px;">
+                            <input type="file" id="df-image-input" accept="image/jpeg,image/png,image/webp" class="search-input" style="flex: 1; min-width: 220px; padding: 10px;">
+                            <button class="btn-send" id="btn-df-analyze-image" onclick="runDeepfakeImageUpload()">🔍 Analyze Image</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 12.5px;">
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-img-gradcam" checked>
+                                <span>🔥 Highlight suspicious regions (Grad-CAM)</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-img-crop-face">
+                                <span>👤 Auto-crop largest face</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <span>Heatmap opacity: <b id="df-img-alpha-val">0.50</b></span>
+                                <input type="range" id="df-img-alpha" min="0.1" max="0.9" step="0.05" value="0.5"
+                                    oninput="document.getElementById('df-img-alpha-val').innerText = Number(this.value).toFixed(2)">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="df-image-output"></div>
+                </div>
+
+                <!-- VIDEO SUB-TAB -->
+                <div id="df-panel-video" style="display: none;">
+                    <div class="card-panel">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+                            <div>
+                                <div style="font-weight: 700; font-size: 14px;">Upload Video Clip (MP4, AVI, MOV, WEBM)</div>
+                                <div style="font-size: 12px; color: var(--text-muted);">Samples evenly spaced frames, aggregates majority vote, and highlights suspicious frames.</div>
+                            </div>
+                            <button class="quick-btn" onclick="runDeepfakeDemoVideo()">🎬 Try Demo Video (8 Frames)</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 14px;">
+                            <input type="file" id="df-video-input" accept="video/mp4,video/avi,video/quicktime,video/x-matroska,video/webm" class="search-input" style="flex: 1; min-width: 220px; padding: 10px;">
+                            <button class="btn-send" id="btn-df-analyze-video" onclick="runDeepfakeVideoUpload()">🎬 Analyze Video</button>
+                        </div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 12.5px;">
+                            <label style="display: flex; align-items: center; gap: 8px;">
+                                <span>Frames to sample: <b id="df-vid-frames-val">16</b></span>
+                                <input type="range" id="df-vid-frames" min="4" max="32" step="4" value="16"
+                                    oninput="document.getElementById('df-vid-frames-val').innerText = this.value">
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 7px; cursor: pointer;">
+                                <input type="checkbox" id="df-vid-gradcam" checked>
+                                <span>🔥 Grad-CAM on suspicious frames</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div id="df-video-output"></div>
+                </div>
             </div>
 
             <!-- VIEW 3: INDIA-FIRST SCAM SHIELD -->
@@ -5593,8 +6087,54 @@
         </div>
     </nav>
 
-    <script src="i18n.js?v=5.2"></script>
-    <script src="app.js?v=5.2"></script>
+
+    <script src="i18n.js?v=5.3"></script>
+    <script src="app.js?v=5.3"></script>
+
+<!-- SIDEBAR BACKDROP (mobile) -->
+<div class="sidebar-backdrop" id="sidebar-backdrop" onclick="closeMobileMenu()"></div>
+
+<!-- MOBILE BOTTOM NAVIGATION BAR -->
+<nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Mobile navigation">
+    <div class="mobile-bottom-nav-inner">
+        <button class="mobile-nav-btn active" data-target="view-home" onclick="switchViewMobile(this,'view-home')">
+            <span class="mnav-icon">&#127968;</span>
+            <span>Home</span>
+        </button>
+        <button class="mobile-nav-btn" data-target="view-trust-lens" onclick="switchViewMobile(this,'view-trust-lens')">
+            <span class="mnav-icon">&#129504;</span>
+            <span>Trust</span>
+        </button>
+        <button class="mobile-nav-btn" data-target="view-scam-shield" onclick="switchViewMobile(this,'view-scam-shield')">
+            <span class="mnav-icon">&#128680;</span>
+            <span>Scam</span>
+        </button>
+        <button class="mobile-nav-btn" data-target="view-saathi" onclick="switchViewMobile(this,'view-saathi')">
+            <span class="mnav-icon">&#129302;</span>
+            <span>Saathi</span>
+        </button>
+        <button class="mobile-nav-btn" data-target="view-privacy" onclick="switchViewMobile(this,'view-privacy')">
+            <span class="mnav-icon">&#128272;</span>
+            <span>Privacy</span>
+        </button>
+        <button class="mobile-nav-btn" onclick="toggleMobileMenu()">
+            <span class="mnav-icon">&#9776;</span>
+            <span>More</span>
+        </button>
+    </div>
+</nav>
+
+
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function() {
+      navigator.serviceWorker.register("/sw.js")
+        .then(function(reg) { console.log("VeristasOS SW registered:", reg.scope); })
+        .catch(function(err) { console.warn("SW registration failed:", err); });
+    });
+  }
+</script>
+ 
 </body>
 
 </html>

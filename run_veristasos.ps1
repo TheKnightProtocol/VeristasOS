@@ -1,4 +1,4 @@
-# ============================================================
+﻿# ============================================================
 # VeristasOS — One-Terminal Windows Launcher
 # ============================================================
 
@@ -35,17 +35,21 @@ try {
     Write-Host "    To enable local Qwen AI, start llama-server on http://127.0.0.1:8080." -ForegroundColor Gray
 }
 
-# 3. Print Operating URLs
+# 3. Print Operating URLs (Laptop + Phone LAN)
+$lanIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1 -ExpandProperty IPAddress)
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor DarkGray
-Write-Host " Frontend Interface : http://127.0.0.1:8000/" -ForegroundColor Cyan
+Write-Host " Laptop Web UI      : http://127.0.0.1:8000/" -ForegroundColor Cyan
+if ($lanIp) {
+    Write-Host " Phone (Same Wi-Fi) : http://${lanIp}:8000/" -ForegroundColor Green
+}
 Write-Host " API Documentation  : http://127.0.0.1:8000/docs" -ForegroundColor Cyan
 Write-Host " Health Endpoint    : http://127.0.0.1:8000/health" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor DarkGray
 Write-Host ""
-Write-Host "Starting VeristasOS FastAPI Server..." -ForegroundColor Green
+Write-Host "Starting VeristasOS FastAPI Server (0.0.0.0:8000)..." -ForegroundColor Green
 Write-Host "Press Ctrl+C to terminate the server." -ForegroundColor Gray
 Write-Host ""
 
-# 4. Launch FastAPI Uvicorn Server
-& $pythonCmd -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --app-dir backend
+# 4. Launch FastAPI Uvicorn Server (0.0.0.0 allows phone testing on same Wi-Fi)
+& $pythonCmd -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --app-dir backend

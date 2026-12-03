@@ -376,6 +376,10 @@ function switchView(targetId) {
         if (typeof loadDashboardSummary === "function") {
             loadDashboardSummary();
         }
+    } else if (targetId === "view-deepfake") {
+        if (typeof refreshDeepfakeStatus === "function") {
+            refreshDeepfakeStatus();
+        }
     }
 
     if (targetId === "view-saathi") {
@@ -407,6 +411,67 @@ function switchView(targetId) {
             }
         }
     }
+
+    // Sync mobile bottom nav active state
+    document.querySelectorAll(".mobile-nav-btn[data-target]").forEach(b => {
+        if (b.getAttribute("data-target") === targetId) {
+            b.classList.add("active");
+        } else {
+            b.classList.remove("active");
+        }
+    });
+
+    // Close mobile sidebar if open
+    closeMobileMenu();
+}
+
+// ========================================
+// MOBILE NAVIGATION FUNCTIONS
+// ========================================
+
+/** Toggle the mobile sidebar drawer open/closed. */
+function toggleMobileMenu() {
+    const sidebar = document.getElementById("sidebar-container");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (!sidebar) return;
+    const isOpen = sidebar.classList.contains("mobile-open");
+    if (isOpen) {
+        closeMobileMenu();
+    } else {
+        sidebar.classList.add("mobile-open");
+        if (backdrop) backdrop.classList.add("active");
+        document.body.style.overflow = "hidden";
+    }
+}
+
+/** Close the mobile sidebar drawer. */
+function closeMobileMenu() {
+    const sidebar = document.getElementById("sidebar-container");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (sidebar) sidebar.classList.remove("mobile-open");
+    if (backdrop) backdrop.classList.remove("active");
+    document.body.style.overflow = "";
+}
+
+/**
+ * Switch view from mobile bottom navigation bar button.
+ * @param {HTMLElement} btnEl - The button element that was clicked
+ * @param {string} targetId - The view ID to navigate to
+ */
+function switchViewMobile(btnEl, targetId) {
+    // Switch main view
+    switchView(targetId);
+
+    // Update mobile bottom nav active state
+    document.querySelectorAll(".mobile-nav-btn").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+
+    // Close sidebar if open
+    closeMobileMenu();
+
+    // Scroll content area to top
+    const view = document.getElementById(targetId);
+    if (view) view.scrollTop = 0;
 }
 
 function toggleSeniorModeFromDrawer() {
@@ -3290,3 +3355,425 @@ window.runFamilyAudit = runFamilyAudit;
 window.viewChildMonitoredLinks = viewChildMonitoredLinks;
 window.toggleSeniorFromFamily = toggleSeniorFromFamily;
 window.pingFamilyDevice = pingFamilyDevice;
+
+
+// ============================================================
+// DEEPSHIELD DEEPFAKE DETECTION LAB (PROJECT-007 INTEGRATION)
+// ============================================================
+
+let _lastDeepfakeImageResult = null;
+let _lastDeepfakeVideoResult = null;
+
+function switchDeepfakeSubtab(mode) {
+    const imgPanel = document.getElementById("df-panel-image");
+    const vidPanel = document.getElementById("df-panel-video");
+    const btnImg = document.getElementById("df-tab-btn-image");
+    const btnVid = document.getElementById("df-tab-btn-video");
+
+    if (mode === "video") {
+        if (imgPanel) imgPanel.style.display = "none";
+        if (vidPanel) vidPanel.style.display = "block";
+        if (btnImg) btnImg.classList.remove("active");
+        if (btnVid) btnVid.classList.add("active");
+    } else {
+        if (imgPanel) imgPanel.style.display = "block";
+        if (vidPanel) vidPanel.style.display = "none";
+        if (btnImg) btnImg.classList.add("active");
+        if (btnVid) btnVid.classList.remove("active");
+    }
+}
+
+async function refreshDeepfakeStatus() {
+    const badge = document.getElementById("deepfake-engine-badge");
+    const dlBtn = document.getElementById("btn-deepfake-download-model");
+    const homeStatus = document.getElementById("stat-home-deepfake-status");
+
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/status`);
+        const data = await res.json();
+        if (data.weights_present && data.torch_available) {
+            if (badge) {
+                badge.className = "badge badge-green";
+                badge.innerText = `🟢 ${data.model_name} (${(data.device || "cpu").toUpperCase()})`;
+            }
+            if (dlBtn) dlBtn.style.display = "none";
+            if (homeStatus) homeStatus.innerText = "EfficientNet-B0 · Ready";
+        } else {
+            if (badge) {
+                badge.className = "badge badge-amber";
+                badge.innerText = "🟡 Forensic + FFT Fallback (Weights Optional)";
+            }
+            if (dlBtn) dlBtn.style.display = "inline-flex";
+            if (homeStatus) homeStatus.innerText = "Forensic + FFT Mode";
+        }
+    } catch (err) {
+        if (badge) {
+            badge.className = "badge badge-rose";
+            badge.innerText = "🔴 Engine Offline";
+        }
+    }
+}
+
+async function downloadDeepfakeModel() {
+    const dlBtn = document.getElementById("btn-deepfake-download-model");
+    if (dlBtn) {
+        dlBtn.disabled = true;
+        dlBtn.innerText = "⏳ Downloading (~16 MB)...";
+    }
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/download-model`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Download failed");
+        showToast("✅ DeepShield EfficientNet-B0 weights downloaded and ready!");
+        await refreshDeepfakeStatus();
+    } catch (err) {
+        showToast(`❌ Model download failed: ${err.message}`);
+        if (dlBtn) {
+            dlBtn.disabled = false;
+            dlBtn.innerText = "⬇️ Download Neural Weights (16 MB)";
+        }
+    }
+}
+
+function _dfImageParams() {
+    const gradcam = document.getElementById("df-img-gradcam")?.checked ?? true;
+    const cropFace = document.getElementById("df-img-crop-face")?.checked ?? false;
+    const alpha = document.getElementById("df-img-alpha")?.value ?? "0.5";
+    return `gradcam=${gradcam}&alpha=${encodeURIComponent(alpha)}&crop_face=${cropFace}`;
+}
+
+async function runDeepfakeDemoImage(sampleType) {
+    const outEl = document.getElementById("df-image-output");
+    if (outEl) outEl.innerHTML = `<div class="card-panel" style="text-align:center; padding:28px;">⏳ Running DeepShield EfficientNet-B0 + Grad-CAM on ${escapeHtml(sampleType)} demo...</div>`;
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/demo/${encodeURIComponent(sampleType)}?${_dfImageParams()}`, {
+            method: "POST",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Demo inference failed");
+        _lastDeepfakeImageResult = data;
+        renderDeepfakeImageResult(data);
+    } catch (err) {
+        if (outEl) outEl.innerHTML = `<div class="card-panel" style="color:var(--accent-rose);">❌ Error: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function runDeepfakeImageUpload() {
+    const fileInput = document.getElementById("df-image-input");
+    const outEl = document.getElementById("df-image-output");
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+        showToast("Please select an image file first (or try a Demo Sample).");
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    if (outEl) outEl.innerHTML = `<div class="card-panel" style="text-align:center; padding:28px;">⏳ Analyzing image with DeepShield EfficientNet-B0 + Grad-CAM...</div>`;
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/analyze-image?${_dfImageParams()}`, {
+            method: "POST",
+            body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Image analysis failed");
+        _lastDeepfakeImageResult = data;
+        renderDeepfakeImageResult(data);
+    } catch (err) {
+        if (outEl) outEl.innerHTML = `<div class="card-panel" style="color:var(--accent-rose);">❌ Error: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+function _dfBadgeStyle(displayLabel) {
+    if (displayLabel === "Real") return { bg: "rgba(16,185,129,0.14)", border: "#10b981", color: "#10b981", icon: "✅" };
+    if (displayLabel === "Fake") return { bg: "rgba(239,68,68,0.14)", border: "#ef4444", color: "#ef4444", icon: "🚨" };
+    return { bg: "rgba(245,158,11,0.14)", border: "#f59e0b", color: "#f59e0b", icon: "⚠️" };
+}
+
+function renderDeepfakeImageResult(data) {
+    const outEl = document.getElementById("df-image-output");
+    if (!outEl) return;
+
+    const st = _dfBadgeStyle(data.display_label);
+    const realPct = (Number(data.prob_real || 0) * 100).toFixed(1);
+    const fakePct = (Number(data.prob_fake || 0) * 100).toFixed(1);
+    const confPct = (Number(data.confidence || 0) * 100).toFixed(1);
+    const fw = data.trust_firewall || { decision: "ALLOW", risk_level: "LOW" };
+
+    const faceBannerColor = data.face_count === 0 ? "var(--accent-amber)" : (data.face_count >= 1 ? "var(--accent-green)" : "var(--text-muted)");
+    const focusHtml = data.focus_stats
+        ? `<div style="font-size:11.5px; color:var(--text-muted); margin-top:6px;">Mean Grad-CAM focus: <b>${(data.focus_stats.mean_focus * 100).toFixed(1)}%</b> · High-activation area: <b>${data.focus_stats.high_focus_pct}%</b></div>`
+        : "";
+
+    outEl.innerHTML = `
+        <div class="card-panel" style="border-left: 4px solid ${st.border};">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <span style="font-size:24px;">${st.icon}</span>
+                    <div>
+                        <div style="font-size:18px; font-weight:800; color:${st.color};">${escapeHtml(data.display_label)} (${confPct}% Strength)</div>
+                        <div style="font-size:12px; color:var(--text-secondary);">Real likelihood ${realPct}% · Fake likelihood ${fakePct}% · Clarity: <b>${escapeHtml(data.clarity || "")}</b></div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <span class="badge" style="background:${st.bg}; color:${st.color}; border:1px solid ${st.border};">Trust Gate: ${escapeHtml(fw.decision)}</span>
+                    <span style="font-size:11.5px; color:var(--text-muted);">⏱️ ${data.inference_time_ms} ms</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <div style="height:10px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden; display:flex;">
+                    <div style="width:${realPct}%; background:#10b981;" title="Real ${realPct}%"></div>
+                    <div style="width:${fakePct}%; background:#ef4444;" title="Fake ${fakePct}%"></div>
+                </div>
+            </div>
+
+            <div style="font-size:12.5px; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-color); color:${faceBannerColor}; margin-bottom:14px;">
+                👤 <b>Face Check:</b> ${escapeHtml(data.face_status || "")}
+            </div>
+
+            ${data.display_label === "Uncertain" ? `
+                <div style="font-size:12.5px; padding:10px 12px; border-radius:10px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; margin-bottom:14px;">
+                    ⚠️ Score is in the borderline zone (40–60%). Low lighting, compression, or non-face framing can reduce certainty. Check the Grad-CAM heatmap below.
+                </div>
+            ` : ""}
+
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:14px;">
+                <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:10px; border:1px solid var(--border-color); text-align:center;">
+                    <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Original Input (${data.dimensions?.width || "?"}×${data.dimensions?.height || "?"})</div>
+                    ${data.original_preview_b64 ? `<img src="${data.original_preview_b64}" style="max-width:100%; max-height:260px; border-radius:8px; object-fit:contain;">` : ""}
+                </div>
+                ${data.gradcam_overlay_b64 ? `
+                <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:10px; border:1px solid var(--border-color); text-align:center;">
+                    <div style="font-size:12px; font-weight:700; margin-bottom:8px;">Grad-CAM Suspicious Regions</div>
+                    <img src="${data.gradcam_overlay_b64}" style="max-width:100%; max-height:260px; border-radius:8px; object-fit:contain;">
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">🔵 Low contribution → 🔴 High suspicion focus</div>
+                    ${focusHtml}
+                </div>` : ""}
+                ${data.fft_spectrum_b64 ? `
+                <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:10px; border:1px solid var(--border-color); text-align:center;">
+                    <div style="font-size:12px; font-weight:700; margin-bottom:8px;">2D FFT Frequency Spectrum</div>
+                    <img src="${data.fft_spectrum_b64}" style="max-width:100%; max-height:260px; border-radius:8px; object-fit:contain;">
+                    <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">High-freq ratio: <b>${(Number(data.high_freq_ratio || 0) * 100).toFixed(1)}%</b></div>
+                </div>` : ""}
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:10px; border-top:1px solid var(--border-color);">
+                <div style="font-size:11.5px; color:var(--text-muted);">
+                    Guide: <b>90%+</b> likely authentic · <b>60–90%</b> probably real · <b>40–60%</b> borderline · <b>&lt;40%</b> likely deepfake
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="quick-btn" onclick="copyDeepfakeSummary('image')">📋 Copy Summary</button>
+                    <button class="quick-btn" onclick="downloadDeepfakeHtmlReport('image')">📄 Download Forensic Report</button>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+async function runDeepfakeDemoVideo() {
+    const outEl = document.getElementById("df-video-output");
+    const numFrames = Math.min(8, Number(document.getElementById("df-vid-frames")?.value || 8));
+    const gradcam = document.getElementById("df-vid-gradcam")?.checked ?? true;
+    if (outEl) outEl.innerHTML = `<div class="card-panel" style="text-align:center; padding:28px;">⏳ Building & analyzing 8-frame demo video clip...</div>`;
+
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/demo-video?num_frames=${numFrames}&gradcam=${gradcam}`, {
+            method: "POST",
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Demo video failed");
+        _lastDeepfakeVideoResult = data;
+        renderDeepfakeVideoResult(data);
+    } catch (err) {
+        if (outEl) outEl.innerHTML = `<div class="card-panel" style="color:var(--accent-rose);">❌ Error: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+async function runDeepfakeVideoUpload() {
+    const fileInput = document.getElementById("df-video-input");
+    const outEl = document.getElementById("df-video-output");
+    if (!fileInput || !fileInput.files || !fileInput.files[0]) {
+        showToast("Please select a video file first (or click Try Demo Video).");
+        return;
+    }
+
+    const numFrames = Number(document.getElementById("df-vid-frames")?.value || 16);
+    const gradcam = document.getElementById("df-vid-gradcam")?.checked ?? true;
+    const formData = new FormData();
+    formData.append("file", fileInput.files[0]);
+
+    if (outEl) outEl.innerHTML = `<div class="card-panel" style="text-align:center; padding:28px;">⏳ Sampling ${numFrames} frames & running DeepShield EfficientNet-B0...</div>`;
+    try {
+        const res = await fetch(`${API_BASE}/api/deepfake/analyze-video?num_frames=${numFrames}&gradcam=${gradcam}`, {
+            method: "POST",
+            body: formData,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Video analysis failed");
+        _lastDeepfakeVideoResult = data;
+        renderDeepfakeVideoResult(data);
+    } catch (err) {
+        if (outEl) outEl.innerHTML = `<div class="card-panel" style="color:var(--accent-rose);">❌ Error: ${escapeHtml(err.message)}</div>`;
+    }
+}
+
+function _buildTimelineSvg(frameResults) {
+    if (!frameResults || frameResults.length === 0) return "";
+    const w = 640, h = 150, pad = 24;
+    const n = frameResults.length;
+    const pts = frameResults.map((r, i) => {
+        const x = n === 1 ? w / 2 : pad + (i / (n - 1)) * (w - pad * 2);
+        const y = h - pad - Number(r.prob_real || 0) * (h - pad * 2);
+        return { x, y, r };
+    });
+    const polyline = pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const midY = (h / 2).toFixed(1);
+    const dots = pts.map(p => {
+        const c = p.r.prob_real >= 0.5 ? "#10b981" : "#ef4444";
+        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${c}"><title>Frame ${p.r.frame_idx}: ${(p.r.prob_real * 100).toFixed(1)}% Real</title></circle>`;
+    }).join("");
+
+    return `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:150px; background:rgba(0,0,0,0.22); border-radius:10px; border:1px solid var(--border-color);">
+            <line x1="${pad}" y1="${midY}" x2="${w - pad}" y2="${midY}" stroke="#f59e0b" stroke-dasharray="5,5" stroke-width="1.2" opacity="0.7"/>
+            <text x="${pad + 4}" y="${Number(midY) - 5}" fill="#f59e0b" font-size="10">50% Borderline Threshold</text>
+            <polyline fill="none" stroke="#00f0ff" stroke-width="2.2" points="${polyline}"/>
+            ${dots}
+        </svg>
+    `;
+}
+
+function renderDeepfakeVideoResult(data) {
+    const outEl = document.getElementById("df-video-output");
+    if (!outEl) return;
+
+    const st = _dfBadgeStyle(data.display_label);
+    const realPct = (Number(data.prob_real || 0) * 100).toFixed(1);
+    const fakePct = (Number(data.prob_fake || 0) * 100).toFixed(1);
+    const fw = data.trust_firewall || { decision: "ALLOW" };
+
+    const suspiciousHtml = (data.suspicious_frames || []).map(f => `
+        <div style="background:rgba(0,0,0,0.2); padding:10px; border-radius:10px; border:1px solid var(--border-color);">
+            <div style="font-size:11.5px; font-weight:700; margin-bottom:6px; color:${f.prob_real >= 0.5 ? '#10b981' : '#ef4444'};">
+                Frame #${f.frame_idx} (${f.timestamp_sec}s) · Real ${(f.prob_real * 100).toFixed(1)}%
+            </div>
+            <div style="display:grid; grid-template-columns:${f.gradcam_overlay_b64 ? '1fr 1fr' : '1fr'}; gap:6px;">
+                <img src="${f.thumbnail_b64}" style="width:100%; border-radius:6px; object-fit:cover;">
+                ${f.gradcam_overlay_b64 ? `<img src="${f.gradcam_overlay_b64}" style="width:100%; border-radius:6px; object-fit:cover;">` : ""}
+            </div>
+        </div>
+    `).join("");
+
+    const rowsHtml = (data.frame_results || []).map(r => `
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+            <td style="padding:6px 8px;">#${r.frame_idx}</td>
+            <td style="padding:6px 8px;">${r.timestamp_sec}s</td>
+            <td style="padding:6px 8px; color:${r.label === 'Real' ? '#10b981' : '#ef4444'}; font-weight:700;">${escapeHtml(r.display_label)}</td>
+            <td style="padding:6px 8px;">${(r.prob_real * 100).toFixed(1)}%</td>
+            <td style="padding:6px 8px;">${r.face_count >= 0 ? r.face_count : "—"}</td>
+        </tr>
+    `).join("");
+
+    outEl.innerHTML = `
+        <div class="card-panel" style="border-left: 4px solid ${st.border};">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:24px;">${st.icon}</span>
+                    <div>
+                        <div style="font-size:18px; font-weight:800; color:${st.color};">${escapeHtml(data.display_label)} Video Verdict</div>
+                        <div style="font-size:12px; color:var(--text-secondary);">
+                            Avg Real: <b>${realPct}%</b> · Avg Fake: <b>${fakePct}%</b> · Real frames: <b>${data.real_frames}/${data.frames_analyzed}</b>
+                        </div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                    <span class="badge" style="background:${st.bg}; color:${st.color}; border:1px solid ${st.border};">Trust Gate: ${escapeHtml(fw.decision)}</span>
+                    <span style="font-size:11.5px; color:var(--text-muted);">⏱️ ${data.inference_time_ms} ms</span>
+                </div>
+            </div>
+
+            <div style="margin-bottom:14px;">
+                <div style="font-size:12.5px; font-weight:700; margin-bottom:6px;">📈 Frame-by-Frame Authenticity Timeline (P(Real))</div>
+                ${_buildTimelineSvg(data.frame_results)}
+            </div>
+
+            ${suspiciousHtml ? `
+                <div style="margin-bottom:14px;">
+                    <div style="font-size:12.5px; font-weight:700; margin-bottom:8px;">🔍 Most Suspicious Sampled Frames (Original vs Grad-CAM)</div>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+                        ${suspiciousHtml}
+                    </div>
+                </div>
+            ` : ""}
+
+            <details style="margin-bottom:12px;">
+                <summary style="cursor:pointer; font-size:12.5px; font-weight:700; color:var(--accent-cyan);">View all ${data.frames_analyzed} sampled frames</summary>
+                <div style="overflow-x:auto; margin-top:8px;">
+                    <table style="width:100%; border-collapse:collapse; font-size:12px; text-align:left;">
+                        <thead>
+                            <tr style="border-bottom:1px solid var(--border-color); color:var(--text-muted);">
+                                <th style="padding:6px 8px;">Frame</th>
+                                <th style="padding:6px 8px;">Time</th>
+                                <th style="padding:6px 8px;">Verdict</th>
+                                <th style="padding:6px 8px;">P(Real)</th>
+                                <th style="padding:6px 8px;">Faces</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </details>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--border-color);">
+                <button class="quick-btn" onclick="copyDeepfakeSummary('video')">📋 Copy Summary</button>
+                <button class="quick-btn" onclick="downloadDeepfakeHtmlReport('video')">📄 Download Forensic Report</button>
+            </div>
+        </div>
+    `;
+}
+
+function copyDeepfakeSummary(kind) {
+    const data = kind === "video" ? _lastDeepfakeVideoResult : _lastDeepfakeImageResult;
+    if (!data) return;
+    const conf = (Number(data.confidence || 0) * 100).toFixed(1);
+    const realPct = (Number(data.prob_real || 0) * 100).toFixed(1);
+    const extra = kind === "video" ? ` · ${data.frames_analyzed} frames` : "";
+    const text = `VeristasOS DeepShield: ${data.display_label} · ${conf}% strength · Realness=${realPct}%${extra}`;
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => showToast("📋 Summary copied to clipboard!"));
+    } else {
+        showToast(text);
+    }
+}
+
+function downloadDeepfakeHtmlReport(kind) {
+    const data = kind === "video" ? _lastDeepfakeVideoResult : _lastDeepfakeImageResult;
+    if (!data) return;
+    const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>VeristasOS DeepShield Forensic Report</title>
+<style>body{font-family:system-ui,sans-serif;max-width:860px;margin:28px auto;padding:20px;color:#0f172a;background:#f8fafc}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px}img{max-width:100%;border-radius:8px;border:1px solid #cbd5e1}</style></head>
+<body><div class="card"><h1>VeristasOS DeepShield Forensic Report</h1>
+<p><b>File:</b> ${escapeHtml(data.filename || "")} | <b>Model:</b> ${escapeHtml(data.model || "")} | <b>Generated:</b> ${new Date().toISOString()}</p>
+<h2>Verdict: ${escapeHtml(data.display_label)} (P(Real): ${(data.prob_real * 100).toFixed(1)}%, P(Fake): ${(data.prob_fake * 100).toFixed(1)}%)</h2>
+<p>${escapeHtml(data.explanation || "")}</p>
+${data.original_preview_b64 ? `<h3>Original Image</h3><img src="${data.original_preview_b64}" width="320">` : ""}
+${data.gradcam_overlay_b64 ? `<h3>Grad-CAM Overlay</h3><img src="${data.gradcam_overlay_b64}" width="320">` : ""}
+${data.fft_spectrum_b64 ? `<h3>2D FFT Spectrum</h3><img src="${data.fft_spectrum_b64}" width="260">` : ""}
+</div></body></html>`;
+    const blob = new Blob([htmlDoc], { type: "text/html" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `veristasos_deepfake_report_${Date.now()}.html`;
+    a.click();
+}
+
+window.switchDeepfakeSubtab = switchDeepfakeSubtab;
+window.refreshDeepfakeStatus = refreshDeepfakeStatus;
+window.downloadDeepfakeModel = downloadDeepfakeModel;
+window.runDeepfakeDemoImage = runDeepfakeDemoImage;
+window.runDeepfakeImageUpload = runDeepfakeImageUpload;
+window.runDeepfakeDemoVideo = runDeepfakeDemoVideo;
+window.runDeepfakeVideoUpload = runDeepfakeVideoUpload;
+window.copyDeepfakeSummary = copyDeepfakeSummary;
+window.downloadDeepfakeHtmlReport = downloadDeepfakeHtmlReport;
