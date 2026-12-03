@@ -26,6 +26,7 @@ uploads/
 .idea/
 .tmp/
 scratch/
+ Rishabh
 
 # Android build artifacts & local properties
 android/.gradle/
@@ -40,3 +41,8 @@ android/build_out/classes.dex
 android/build_out/debug.keystore
 android/build_out/*.idsig
 
+
+apk-build/
+*.db
+*.sqlite
+ main
