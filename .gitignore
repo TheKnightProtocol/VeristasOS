@@ -1,8 +1,11 @@
 venv/
 .venv/
+**/.venv/
+**/venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+**/.pytest_cache/
 .env
 .env.*
 !.env.example
@@ -15,12 +18,31 @@ node_modules/
 *.pth
 *.zip
 .DS_Store
+*.DS_Store
+**/.DS_Store
 uploads/
 *.log
 .vscode/
 .idea/
 .tmp/
 scratch/
+ Rishabh
+
+# Android build artifacts & local properties
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/build_out/classes/
+android/build_out/gen/
+android/build_out/aligned.apk
+android/build_out/unaligned.apk
+android/build_out/classes.dex
+android/build_out/debug.keystore
+android/build_out/*.idsig
+
+
 apk-build/
 *.db
 *.sqlite
+ main

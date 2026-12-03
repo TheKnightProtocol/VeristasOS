@@ -1,0 +1,10 @@
+{
+  "name": "VeristasOS — Your AI Saathi",
+  "short_name": "VeristasOS",
+  "description": "Safety-first personal AI agent for digital trust and scam protection.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121319",
+  "theme_color": "#0a0b0e"
+}

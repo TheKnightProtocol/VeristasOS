@@ -143,6 +143,8 @@ class ChatApiRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=10000, description="User message text.")
     conversation_id: Optional[str] = Field(None, description="Optional conversation identifier for context continuation.")
     user_name: Optional[str] = Field("User", description="User profile display name.")
+    user_mode: Optional[str] = Field("Adult", description="User mode: Adult or Senior.")
+    language: Optional[str] = Field("English", description="User preferred language (e.g. Hindi, Bengali, Tamil, etc.).")
 
 
 class ChatApiResponse(BaseModel):
@@ -158,6 +160,8 @@ class ChatApiResponse(BaseModel):
     suggested_action: Optional[str] = Field(None, description="Optional recommended action or guidance.")
     tool_requested: Optional[dict[str, Any]] = Field(None, description="Proposed tool invocation object if applicable.")
     provider: Optional[str] = Field("Local Engine", description="AI provider used to generate response.")
+    system1: Optional[dict[str, Any]] = Field(None, description="System 1 (Laya) non-autoregressive triage evaluation.")
+    architecture: Optional[str] = Field("Hybrid System 1 (Laya) + System 2 (Gemini)", description="Decision architecture.")
 
 
 class ActionConfirmationRequest(BaseModel):
@@ -167,3 +171,63 @@ class ActionConfirmationRequest(BaseModel):
     user_approved: bool = Field(..., description="User decision: true to execute, false to cancel.")
     action_type: str = Field(..., description="Action name to execute or decline.")
     action_details: Optional[dict[str, Any]] = Field(default_factory=dict, description="Action parameters.")
+
+
+# ============================================================
+# MOBILE PHONE SECURITY & REAL INTEGRATION SCHEMAS
+# ============================================================
+
+class GmailConnectRequest(BaseModel):
+    """Payload to connect real Gmail via IMAP with App Password."""
+
+    email_address: str = Field(..., description="Gmail address (e.g. user@gmail.com).")
+    app_password: str = Field(..., description="Google App Password (16-char code) or token.")
+
+
+class LinkCheckRequest(BaseModel):
+    """Payload to inspect a link clicked anywhere on the device."""
+
+    url: str = Field(..., min_length=1, max_length=2000, description="URL clicked by the user.")
+    source_app: Optional[str] = Field("WhatsApp", description="App where link was clicked (WhatsApp, Telegram, Chrome, SMS).")
+    user_name: Optional[str] = Field("User", description="Display name of device user.")
+
+
+class DownloadInspectRequest(BaseModel):
+    """Payload to inspect a file/APK downloaded from outside Google Play Store."""
+
+    file_name: str = Field(..., description="Name of downloaded file (e.g. update.apk).")
+    source_url: str = Field(..., description="Download origin URL.")
+    source_type: Optional[str] = Field("OUTER_SOURCE", description="Source type: PLAY_STORE or OUTER_SOURCE.")
+    file_size_bytes: Optional[int] = Field(0, description="File size in bytes.")
+    file_hash: Optional[str] = Field(None, description="SHA256 hash if available.")
+    permissions_requested: Optional[List[str]] = Field(default_factory=list, description="Android permissions requested by package.")
+
+
+class DeviceMessageItem(BaseModel):
+    """Single phone message / SMS item."""
+
+    sender: str = Field(..., description="Sender ID or phone number (e.g. +919876543210 or VK-SBIINB).")
+    body: str = Field(..., description="Message text content.")
+    timestamp: Optional[str] = Field(None, description="Message timestamp.")
+    app: Optional[str] = Field("SMS", description="App: SMS, WhatsApp, Telegram, etc.")
+    device_id: Optional[str] = Field(None, description="Unique device ID.")
+
+
+class DeviceMessagesSyncRequest(BaseModel):
+    """Payload to batch sync messages from device."""
+
+    messages: List[DeviceMessageItem] = Field(..., description="List of messages from device.")
+    user_name: Optional[str] = Field("User", description="User name.")
+    device_id: Optional[str] = Field(None, description="Unique device identifier / hardware ID.")
+
+
+class DeviceEmailCheckRequest(BaseModel):
+    """Payload to check an email intercepted from device notification."""
+
+    sender: str = Field(..., description="Email sender address or display name.")
+    subject: Optional[str] = Field("", description="Email subject.")
+    preview: Optional[str] = Field("", description="Email body snippet or preview.")
+    source: Optional[str] = Field("Gmail Notification", description="Source of notification.")
+    user_name: Optional[str] = Field("User", description="User name.")
+
+

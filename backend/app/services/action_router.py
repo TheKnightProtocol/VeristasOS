@@ -10,10 +10,15 @@ from app.services.memory_service import memory_service_instance
 from app.services.trust_engine import trust_engine_instance
 from app.services.permission_engine import permission_engine_instance
 from app.services.tool_registry import tool_registry_instance
+from app.services.laya_service import laya_service_instance
 
 
 class ActionRouter:
-    """Master pipeline router and firewall decision gate."""
+    """
+    Master pipeline router implementing Hybrid Architecture:
+    Stage 1: System 1 (Laya Non-Autoregressive Reflex Gate ~30ms)
+    Stage 2: System 2 (Gemini Dual-Key High-Reasoning & Explanation)
+    """
 
     def process_chat_message(
         self,
@@ -21,6 +26,7 @@ class ActionRouter:
         conversation_id: Optional[str] = None,
         user_name: str = "User",
         user_mode: str = "Adult",
+        language: str = "English",
     ) -> Dict[str, Any]:
         """Full pipeline execution for incoming chat message."""
         # 1. Resolve or create conversation session ID
@@ -32,12 +38,26 @@ class ActionRouter:
         # 3. Save incoming user message to memory
         memory_service_instance.save_message(conv_id, "user", message, user_name)
 
+        # -------------------------------------------------------------
+        # STAGE 1: SYSTEM 1 DECISION GATE (LAYA ENGINE)
+        # Fast non-autoregressive triage (30ms) with zero hallucination
+        # -------------------------------------------------------------
+        sys1_verdict = laya_service_instance.evaluate_intent_and_risk(message)
+        sys1_signals = sys1_verdict.get("signals", {})
+        sys1_action = sys1_verdict.get("action", "AUTO_ACT")
+        sys1_risk = sys1_verdict.get("risk_level", "LOW")
+
         # 4. Digital Trust Engine evaluation
         trust_eval = trust_engine_instance.evaluate_message(message)
         risk_level = trust_eval["risk_level"]
         intent = trust_eval["intent"]
         signals = trust_eval["signals"]
-        reasons = trust_eval["reasons"]
+        reasons = list(trust_eval["reasons"])
+
+        # Override or combine with System 1 Laya signals
+        if sys1_action == "BLOCK" or sys1_risk == "HIGH":
+            risk_level = "HIGH"
+            reasons.append(sys1_verdict.get("reason", "Flagged by System 1 Laya Threat Gate."))
 
         # 5. Permission Engine & Trust Firewall evaluation
         permission_engine_instance.set_mode(user_mode)
@@ -49,6 +69,9 @@ class ActionRouter:
 
         action_gate = perm_eval["action"]
         requires_confirmation = perm_eval["requires_confirmation"]
+
+        if sys1_action == "BLOCK":
+            action_gate = "BLOCK"
 
         # Formulate suggested action string
         suggested_action = None
@@ -65,11 +88,10 @@ class ActionRouter:
         # 6. Action Gate Routing: RESPOND / AUTO_ACT / ASK_CONFIRMATION / BLOCK
         if action_gate == "BLOCK":
             ai_response_text = (
-                f"🛡️ **Action Blocked by Trust Firewall**\n\n"
+                f"🛡️ **Action Blocked by Trust Firewall (System 1: Laya Reflex)**\n\n"
                 f"**Reasons:**\n" + "\n".join(f"• {r}" for r in reasons) + "\n\n"
                 f"❌ VeristasOS cannot submit OTPs, passwords, bank PINs, or execute financial transfers automatically."
             )
-            # Save assistant response to memory
             memory_service_instance.save_message(conv_id, "assistant", ai_response_text, user_name)
 
             return {
@@ -82,7 +104,9 @@ class ActionRouter:
                 "reasons": reasons,
                 "suggested_action": "Do not share OTP, bank details, or click suspicious links.",
                 "tool_requested": None,
-                "provider": "Trust Firewall Gate",
+                "provider": "Trust Firewall Gate (Laya System 1)",
+                "system1": sys1_verdict,
+                "architecture": "Hybrid System 1 (Laya Decision Gate) + System 2 (Gemini Reasoning)",
             }
 
         if action_gate == "ASK_CONFIRMATION":
@@ -104,16 +128,24 @@ class ActionRouter:
                 "reasons": reasons,
                 "suggested_action": suggested_action or "Confirm or cancel external action.",
                 "tool_requested": tool_requested,
-                "provider": "Permission Engine Gate",
+                "provider": "Permission Engine Gate (Laya System 1 Triage)",
+                "system1": sys1_verdict,
+                "architecture": "Hybrid System 1 (Laya Decision Gate) + System 2 (Gemini Reasoning)",
             }
 
-        # 7. Low Risk / Allowed -> Generate AI Response
-        user_context = {"user_name": user_name, "user_mode": user_mode}
+        # -------------------------------------------------------------
+        # STAGE 2: SYSTEM 2 REASONING & GENERATION (GEMINI DUAL-KEY)
+        # -------------------------------------------------------------
+        user_context = {
+            "user_name": user_name,
+            "user_mode": user_mode,
+            "language": language,
+            "system1": sys1_verdict,
+        }
         ai_res = ai_service_instance.generate_response(message, history, user_context)
         ai_text = ai_res.get("text", "I am ready to help.")
         provider_name = ai_res.get("provider", "VeristasOS AI Saathi")
 
-        # Save assistant response to memory
         memory_service_instance.save_message(conv_id, "assistant", ai_text, user_name)
 
         return {
@@ -127,6 +159,8 @@ class ActionRouter:
             "suggested_action": suggested_action,
             "tool_requested": tool_requested,
             "provider": provider_name,
+            "system1": sys1_verdict,
+            "architecture": "Hybrid System 1 (Laya Decision Gate) + System 2 (Gemini Reasoning)",
         }
 
     def execute_confirmed_action(
@@ -168,13 +202,14 @@ class ActionRouter:
         conversation_id: Optional[str] = None,
         user_name: str = "User",
         user_mode: str = "Adult",
+        language: str = "English",
     ):
         """Stream response chunks line-by-line via Server-Sent Events."""
         conv_id = conversation_id or memory_service_instance.generate_conversation_id()
         history = memory_service_instance.get_recent_history(conv_id, limit=10)
         memory_service_instance.save_message(conv_id, "user", message, user_name)
 
-        user_context = {"user_name": user_name, "user_mode": user_mode}
+        user_context = {"user_name": user_name, "user_mode": user_mode, "language": language}
         
         for chunk_event in ai_service_instance.stream_response(message, history, user_context):
             yield chunk_event

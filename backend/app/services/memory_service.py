@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.services.mongodb_service import mongodb_service_instance
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 DB_PATH = DATA_DIR / "conversations.db"
@@ -59,10 +61,15 @@ class MemoryService:
         message: str,
         user_name: str = "User",
     ) -> bool:
-        """Persist a message turn in conversation memory."""
+        """Persist a message turn in conversation memory (MongoDB with SQLite fallback)."""
         if not conversation_id or not message:
             return False
 
+        # If MongoDB is connected, persist to MongoDB cluster
+        if mongodb_service_instance.is_connected:
+            mongodb_service_instance.save_message(conversation_id, role, message, user_name)
+
+        # Also store to local SQLite as an offline backup / local cache
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
@@ -81,11 +88,16 @@ class MemoryService:
     def get_recent_history(
         self,
         conversation_id: str,
-        limit: int = 10,
+        limit: int = 50,
     ) -> List[Dict[str, Any]]:
-        """Retrieve recent conversation turns up to sliding window limit."""
+        """Retrieve recent conversation turns (MongoDB first, SQLite fallback)."""
         if not conversation_id:
             return []
+
+        if mongodb_service_instance.is_connected:
+            history = mongodb_service_instance.get_recent_history(conversation_id, limit)
+            if history:
+                return history
 
         try:
             with self._get_connection() as conn:
@@ -119,6 +131,9 @@ class MemoryService:
         if not conversation_id:
             return False
 
+        if mongodb_service_instance.is_connected:
+            mongodb_service_instance.clear_conversation(conversation_id)
+
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
@@ -132,39 +147,60 @@ class MemoryService:
             return False
 
     def list_conversations(self, user_name: Optional[str] = None) -> List[Dict[str, Any]]:
-        """List distinct active conversations with latest message timestamp."""
+        """List distinct active conversations with latest message timestamp, count, title, and snippet."""
+        if mongodb_service_instance.is_connected:
+            convs = mongodb_service_instance.list_conversations(user_name)
+            if convs:
+                return convs
+
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
+                query = """
+                    SELECT 
+                        cm1.conversation_id, 
+                        MAX(cm1.timestamp) as last_updated, 
+                        COUNT(*) as message_count,
+                        cm1.user_name,
+                        (
+                            SELECT cm2.message FROM conversation_messages cm2 
+                            WHERE cm2.conversation_id = cm1.conversation_id AND cm2.role = 'user' 
+                            ORDER BY cm2.id ASC LIMIT 1
+                        ) as first_user_msg,
+                        (
+                            SELECT cm3.message FROM conversation_messages cm3 
+                            WHERE cm3.conversation_id = cm1.conversation_id 
+                            ORDER BY cm3.id DESC LIMIT 1
+                        ) as last_msg
+                    FROM conversation_messages cm1
+                """
                 if user_name:
-                    cursor.execute(
-                        """
-                        SELECT conversation_id, MAX(timestamp) as last_updated, COUNT(*) as message_count
-                        FROM conversation_messages
-                        WHERE user_name = ?
-                        GROUP BY conversation_id
-                        ORDER BY last_updated DESC
-                        """,
-                        (user_name,),
-                    )
+                    query += " WHERE cm1.user_name = ? GROUP BY cm1.conversation_id ORDER BY last_updated DESC"
+                    cursor.execute(query, (user_name,))
                 else:
-                    cursor.execute(
-                        """
-                        SELECT conversation_id, MAX(timestamp) as last_updated, COUNT(*) as message_count
-                        FROM conversation_messages
-                        GROUP BY conversation_id
-                        ORDER BY last_updated DESC
-                        """
-                    )
+                    query += " GROUP BY cm1.conversation_id ORDER BY last_updated DESC"
+                    cursor.execute(query)
+
                 rows = cursor.fetchall()
-                return [
-                    {
+                convs = []
+                for row in rows:
+                    raw_title = row["first_user_msg"] or row["last_msg"] or "Conversation"
+                    title = raw_title.strip().replace("\n", " ")
+                    if len(title) > 80:
+                        title = title[:77] + "..."
+                    raw_snippet = row["last_msg"] or ""
+                    snippet = raw_snippet.strip().replace("\n", " ")
+                    if len(snippet) > 100:
+                        snippet = snippet[:97] + "..."
+                    convs.append({
                         "conversation_id": row["conversation_id"],
+                        "title": title,
+                        "snippet": snippet,
                         "last_updated": row["last_updated"],
                         "message_count": row["message_count"],
-                    }
-                    for row in rows
-                ]
+                        "user_name": row["user_name"],
+                    })
+                return convs
         except Exception:
             return []
 

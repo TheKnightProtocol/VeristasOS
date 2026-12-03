@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 from app.ai.router import LocalAIRouter
+from app.services.gemini_service import gemini_service_instance
 
 
 router = LocalAIRouter()
@@ -20,7 +21,8 @@ def analyze_with_ai(
     text_analysis: dict[str, Any],
 ) -> dict[str, Any]:
     """
-    Local AI interpretation layer for VeristasOS.
+    AI interpretation layer for VeristasOS with Google Gemini dual-key failover
+    and local llama.cpp / deterministic fallback.
     """
     prompt = f"""
 You are the VeristasOS Truth Intelligence Engine.
@@ -64,39 +66,43 @@ VERIFICATION STEPS:
 """.strip()
 
     try:
-        if not router.is_available():
+        content = ""
+        provider_name = ""
+
+        # 1. Primary Intelligence: Google Gemini with Dual-Key Automatic Failover
+        if gemini_service_instance.is_configured():
+            gemini_res = gemini_service_instance.generate_content(
+                prompt=prompt,
+                system_prompt="You are the VeristasOS Truth Intelligence Engine. Follow all requested formatting rules.",
+                temperature=0.2,
+                max_tokens=1200,
+            )
+            if gemini_res.get("success"):
+                content = gemini_res.get("text", "").strip()
+                provider_name = gemini_res.get("provider", "Google Gemini")
+
+        # 2. Local llama.cpp router fallback
+        if not content and router.is_available():
+            result = router.generate(prompt, max_tokens=220, temperature=0.2)
+            if result.success:
+                content = result.content.strip()
+                provider_name = "Local Qwen llama.cpp"
+
+        # 3. If neither model returned content, return deterministic fallback
+        if not content:
             return {
                 "available": False,
-                "message": "Local AI analysis temporarily unavailable",
+                "message": "AI analysis temporarily unavailable",
                 "verdict": "UNAVAILABLE",
                 "confidence": 0,
-                "summary": "Local Qwen AI server is offline. Deterministic linguistic analysis is active.",
+                "summary": "AI engine is offline or unconfigured. Deterministic linguistic analysis is active.",
                 "risk_factors": [],
                 "verification_steps": [
                     "Verify the publisher and author identity.",
                     "Check independent news sources for confirmation.",
                 ],
-                "error": "Local AI server unreachable at http://127.0.0.1:8080",
+                "error": "No reachable AI provider (Gemini or Local)",
             }
-
-        result = router.generate(prompt, max_tokens=220, temperature=0.2)
-
-        if not result.success:
-            return {
-                "available": False,
-                "message": "Local AI analysis temporarily unavailable",
-                "verdict": "UNAVAILABLE",
-                "confidence": 0,
-                "summary": "Local AI engine did not return a result.",
-                "risk_factors": [],
-                "verification_steps": [
-                    "Review deterministic linguistic metrics.",
-                    "Cross-check key assertions independently.",
-                ],
-                "error": result.error,
-            }
-
-        content = result.content.strip()
 
         verdict = extract_verdict(content)
         confidence = extract_confidence(content)
@@ -122,7 +128,8 @@ VERIFICATION STEPS:
 
         return {
             "available": True,
-            "message": "Local Qwen AI analysis complete",
+            "message": f"AI truth analysis complete ({provider_name})",
+            "provider": provider_name,
             "verdict": verdict,
             "confidence": confidence,
             "summary": summary,

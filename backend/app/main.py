@@ -1,7 +1,19 @@
+import logging
 import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
+
+# Ensure backend directory is in sys.path for direct execution
+backend_dir = Path(__file__).resolve().parent.parent
+if str(backend_dir) not in sys.path:
+    sys.path.insert(0, str(backend_dir))
+
+from app.services.env_loader import load_project_env
+
+# Ensure .env is loaded before initializing components
+load_project_env()
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +35,10 @@ from app.services.trust_firewall import TrustFirewall
 from app.services.saathi_agent import AISaathiAgent
 from app.services.email_service import EmailService
 from app.services.policy_engine import UserPolicyEngine
+from app.services.gemini_service import gemini_service_instance
+from app.services.link_service import link_service_instance
+from app.services.download_service import DownloadInspectorService
+from app.services.message_scanner_service import MessageScannerService
 from app.models.schemas import (
     UnifiedAnalyzeRequest,
     SimpleTextRequest,
@@ -31,9 +47,17 @@ from app.models.schemas import (
     ChatApiRequest,
     ChatApiResponse,
     ActionConfirmationRequest,
+    GmailConnectRequest,
+    LinkCheckRequest,
+    DownloadInspectRequest,
+    DeviceMessageItem,
+    DeviceMessagesSyncRequest,
+    DeviceEmailCheckRequest,
 )
 from app.services.action_router import action_router_instance
 from app.services.memory_service import memory_service_instance
+from app.services.laya_service import laya_service_instance
+from app.services.mongodb_service import mongodb_service_instance
 
 from app.services.semantic_search import search_engine
 from app.services.investigation_engine import run_full_investigation, generate_investigation_graph
@@ -49,6 +73,8 @@ APP_VERSION = "1.0.0"
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_INDEX = PROJECT_ROOT / "frontend" / "index.html"
+
+logger = logging.getLogger("veristasos.main")
 
 
 # ============================================================
@@ -69,6 +95,24 @@ async def lifespan(app: FastAPI):
         print("Frontend: AVAILABLE")
     else:
         print("Frontend: NOT FOUND")
+
+    try:
+        gem_status = gemini_service_instance.get_status()
+        if gem_status["configured"]:
+            print(f"Gemini AI (System 2): ONLINE ({gem_status['status_label']})")
+        else:
+            print("Gemini AI (System 2): NOT CONFIGURED (Provide GEMINI_API_KEY_PRIMARY & SECONDARY in .env)")
+    except Exception:
+        print("Gemini AI (System 2): STATUS CHECK FAILED")
+
+    try:
+        laya_status = laya_service_instance.get_status()
+        if laya_status["available"]:
+            print(f"Laya Engine (System 1): ONLINE ({laya_status['status_label']})")
+        else:
+            print(f"Laya Engine (System 1): READY ({laya_status['status_label']})")
+    except Exception:
+        print("Laya Engine (System 1): STATUS CHECK FAILED")
 
     try:
         from app.ai.router import LocalAIRouter
@@ -232,10 +276,17 @@ def root():
     }
 
 
+NO_CACHE_HEADERS = {
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Pragma": "no-cache",
+    "Expires": "0",
+}
+
+
 @app.get("/index.html", include_in_schema=False)
 def serve_index_html():
     if FRONTEND_INDEX.exists():
-        return FileResponse(FRONTEND_INDEX, media_type="text/html")
+        return FileResponse(FRONTEND_INDEX, media_type="text/html", headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=404, detail="Index HTML not found")
 
 
@@ -243,17 +294,57 @@ def serve_index_html():
 def serve_app_js():
     app_js_path = PROJECT_ROOT / "frontend" / "app.js"
     if app_js_path.exists():
-        return FileResponse(app_js_path, media_type="application/javascript")
+        return FileResponse(app_js_path, media_type="application/javascript", headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=404, detail="app.js not found")
+
+
+@app.get("/i18n.js", include_in_schema=False)
+def serve_i18n_js():
+    i18n_js_path = PROJECT_ROOT / "frontend" / "i18n.js"
+    if i18n_js_path.exists():
+        return FileResponse(i18n_js_path, media_type="application/javascript", headers=NO_CACHE_HEADERS)
+    raise HTTPException(status_code=404, detail="i18n.js not found")
 
 
 @app.get("/style.css", include_in_schema=False)
 def serve_style_css():
     style_css_path = PROJECT_ROOT / "frontend" / "style.css"
     if style_css_path.exists():
-        return FileResponse(style_css_path, media_type="text/css")
+        return FileResponse(style_css_path, media_type="text/css", headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=404, detail="style.css not found")
 
+
+ Rishabh
+@app.get("/manifest.json", include_in_schema=False)
+def serve_manifest_json():
+    manifest_path = PROJECT_ROOT / "frontend" / "manifest.json"
+    if manifest_path.exists():
+        return FileResponse(manifest_path, media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
+    raise HTTPException(status_code=404, detail="manifest.json not found")
+
+
+
+@app.api_route("/download/VeristasOS_Mobile_Guard.apk", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/download/apk", methods=["GET", "HEAD"], include_in_schema=False)
+def download_mobile_apk():
+    """Serves the compiled native Android companion APK."""
+    apk_candidates = [
+        PROJECT_ROOT / "frontend" / "download" / "VeristasOS_Mobile_Guard.apk",
+        PROJECT_ROOT / "android" / "build_out" / "VeristasOS_Mobile_Guard.apk",
+        PROJECT_ROOT / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+    ]
+    for apk_path in apk_candidates:
+        if apk_path.exists():
+            return FileResponse(
+                apk_path,
+                media_type="application/vnd.android.package-archive",
+                filename="VeristasOS_Mobile_Guard.apk",
+                headers={
+                    "Content-Disposition": "attachment; filename=VeristasOS_Mobile_Guard.apk",
+                    "Content-Type": "application/vnd.android.package-archive"
+                }
+            )
+    raise HTTPException(status_code=404, detail="APK build not found")
 
 @app.get("/i18n.js", include_in_schema=False)
 def serve_i18n_js():
@@ -285,6 +376,7 @@ def serve_icon(filename: str):
     if icon_path.exists():
         return FileResponse(icon_path, media_type="image/png")
     raise HTTPException(status_code=404, detail="Icon not found")
+ main
 
 
 
@@ -352,7 +444,7 @@ def api_info():
 
 @app.get("/api/status")
 def api_status():
-    """Return backend + local AI system status."""
+    """Return backend + Gemini dual-key AI + local AI system status."""
     ai_available = False
     try:
         from app.ai.router import LocalAIRouter
@@ -362,10 +454,15 @@ def api_status():
         ai_available = False
 
     from app.services.deepfake_detector import deepfake_detector
+    gemini_status = gemini_service_instance.get_status()
+    laya_status = laya_service_instance.get_status()
 
     return {
         "status": "healthy",
         "backend": "online",
+        "architecture": "System 1 (Laya Reflex Gate) + System 2 (Gemini Dual-Key High-Reasoning)",
+        "system1_laya": laya_status,
+        "gemini_ai": gemini_status,
         "local_ai": {
             "available": ai_available,
             "label": "● Local model available" if ai_available else "○ Local model not configured",
@@ -380,6 +477,44 @@ def api_status():
             "model": deepfake_detector.default_model,
         },
         "version": APP_VERSION,
+    }
+
+
+@app.get("/api/gemini/status")
+def get_gemini_status_endpoint():
+    """Diagnostic endpoint for Gemini Dual-Key Intelligence and failover state."""
+    return {
+        "status": "success",
+        "gemini": gemini_service_instance.get_status(),
+    }
+
+
+@app.get("/api/system1/status")
+def get_system1_status_endpoint():
+    """Diagnostic endpoint for System 1 Laya Non-Autoregressive Decision Engine."""
+    return {
+        "status": "success",
+        "system1": laya_service_instance.get_status(),
+    }
+
+
+@app.post("/api/system1/evaluate")
+def evaluate_system1_endpoint(req: SimpleTextRequest):
+    """Direct reflex evaluation through System 1 (sub-35ms typed decisions)."""
+    return {
+        "status": "success",
+        "evaluation": laya_service_instance.evaluate_intent_and_risk(req.text),
+    }
+
+
+@app.post("/api/gemini/reset")
+def reset_gemini_keys_endpoint():
+    """Reset exhausted quota tracking on Gemini API keys."""
+    gemini_service_instance.reset_quota_state()
+    return {
+        "status": "success",
+        "message": "Gemini key quota tracking reset.",
+        "gemini": gemini_service_instance.get_status(),
     }
 
 
@@ -425,7 +560,7 @@ def api_bharat_safety(request: SimpleTextRequest):
 
 @app.get("/api/ai/status")
 def ai_status():
-    """Check live status of local llama.cpp server."""
+    """Check live status of Gemini dual-key AI and local llama.cpp server."""
     ai_available = False
     try:
         from app.ai.router import LocalAIRouter
@@ -434,12 +569,21 @@ def ai_status():
     except Exception:
         ai_available = False
 
+    gemini_status = gemini_service_instance.get_status()
+    laya_status = laya_service_instance.get_status()
+
     return {
-        "available": ai_available,
-        "provider": "llama.cpp",
-        "model": "Qwen2.5-3B-Instruct",
-        "local": True,
-        "endpoint": "http://127.0.0.1:8080",
+        "available": gemini_status["configured"] or ai_available,
+        "hybrid_architecture": "System 1 (Laya 30ms Reflex) + System 2 (Gemini Reasoning)",
+        "system1_laya": laya_status,
+        "gemini": gemini_status,
+        "provider": gemini_status["status_label"] if gemini_status["configured"] else "llama.cpp",
+        "local_ai": {
+            "available": ai_available,
+            "provider": "llama.cpp",
+            "model": "Qwen2.5-3B-Instruct",
+            "endpoint": "http://127.0.0.1:8080",
+        },
     }
 
 
@@ -734,6 +878,8 @@ class PolicySettingsRequest(BaseModel):
 saathi_agent_instance = AISaathiAgent()
 email_service_instance = EmailService()
 trust_firewall_instance = TrustFirewall()
+download_service_instance = DownloadInspectorService()
+message_scanner_instance = MessageScannerService()
 
 
 @app.post("/api/saathi/chat")
@@ -833,6 +979,8 @@ def chat_endpoint(req: ChatApiRequest):
             message=req.message,
             conversation_id=req.conversation_id,
             user_name=req.user_name or "User",
+            user_mode=req.user_mode or "Adult",
+            language=req.language or "English",
         )
         return ChatApiResponse(**res)
     except Exception as exc:
@@ -848,6 +996,8 @@ def chat_stream_endpoint(req: ChatApiRequest):
                 message=req.message,
                 conversation_id=req.conversation_id,
                 user_name=req.user_name or "User",
+                user_mode=req.user_mode or "Adult",
+                language=req.language or "English",
             ),
             media_type="text/event-stream"
         )
@@ -857,10 +1007,10 @@ def chat_stream_endpoint(req: ChatApiRequest):
 
 
 @app.get("/api/chat/history/{conversation_id}")
-def get_chat_history_endpoint(conversation_id: str):
+def get_chat_history_endpoint(conversation_id: str, limit: int = 50):
     """Fetch sliding window message history for a conversation session."""
     try:
-        history = memory_service_instance.get_recent_history(conversation_id, limit=20)
+        history = memory_service_instance.get_recent_history(conversation_id, limit=limit)
         return {
             "status": "success",
             "conversation_id": conversation_id,
@@ -912,3 +1062,314 @@ def confirm_action_endpoint(req: ActionConfirmationRequest):
         return {"status": "success", "result": res}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Action confirmation failed: {exc}")
+
+
+@app.get("/api/db/status")
+def get_database_status_endpoint():
+    """Diagnostic endpoint reporting MongoDB connectivity and active storage layer."""
+    return {
+        "status": "success",
+        "database": mongodb_service_instance.get_status(),
+    }
+
+
+# ============================================================
+# REAL MOBILE SECURITY & DEVICE INTEGRATION ENDPOINTS
+# ============================================================
+
+# --- 1. Real Gmail IMAP Integration ---
+
+@app.post("/api/gmail/connect")
+def connect_gmail_endpoint(req: GmailConnectRequest):
+    """Connects to real live Gmail inbox via IMAP using Google App Password."""
+    try:
+        res = email_service_instance.connect_gmail(
+            email_address=req.email_address,
+            app_password=req.app_password
+        )
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gmail connection failed: {exc}")
+
+
+@app.post("/api/gmail/sync")
+def sync_gmail_endpoint(limit: int = 20):
+    """Synchronizes latest emails from connected Gmail account and runs Trust Firewall scans."""
+    try:
+        emails = email_service_instance.sync_gmail(limit=limit)
+        return {
+            "status": "success",
+            "is_connected": email_service_instance.is_connected,
+            "connected_email": email_service_instance.connected_email,
+            "last_sync": email_service_instance.last_sync_timestamp,
+            "count": len(emails),
+            "inbox": emails,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gmail sync failed: {exc}")
+
+
+@app.post("/api/gmail/disconnect")
+def disconnect_gmail_endpoint():
+    """Disconnects live Gmail account and returns to secure sandbox mode."""
+    try:
+        return email_service_instance.disconnect_gmail()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gmail disconnect failed: {exc}")
+
+
+@app.get("/api/gmail/status")
+def get_gmail_status_endpoint():
+    """Returns current Gmail connection status and sync metadata."""
+    return {
+        "status": "success",
+        "is_connected": email_service_instance.is_connected,
+        "connected_email": email_service_instance.connected_email,
+        "last_sync": email_service_instance.last_sync_timestamp,
+        "cached_count": len(email_service_instance.live_emails_cache),
+    }
+
+
+# --- 2. Universal Link Shield (Red / Yellow / Green Timeline) ---
+
+@app.post("/api/device/check_link")
+def check_link_endpoint(req: LinkCheckRequest):
+    """Intercepts and checks a link clicked anywhere on the device (WhatsApp, Chrome, SMS)."""
+    try:
+        audit_entry = link_service_instance.check_and_log_link(
+            url=req.url,
+            source_app=req.source_app or "WhatsApp",
+            user_name=req.user_name or "User"
+        )
+        return {"status": "success", "result": audit_entry}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Link inspection failed: {exc}")
+
+
+@app.get("/api/device/link_history")
+def get_link_history_endpoint(limit: int = 50, user_name: Optional[str] = None):
+    """Fetches chronological audit timeline of all links clicked with Red/Yellow/Green tags and timestamps."""
+    try:
+        history = link_service_instance.get_link_history(limit=limit, user_name=user_name)
+        return {
+            "status": "success",
+            "count": len(history),
+            "timeline": history,
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Link history fetch failed: {exc}")
+
+
+@app.delete("/api/device/link_history")
+def clear_link_history_endpoint():
+    """Clears link audit history."""
+    try:
+        success = link_service_instance.clear_link_history()
+        return {"status": "success" if success else "failed", "message": "Link timeline cleared."}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Clear link history failed: {exc}")
+
+
+# --- 3. Outer-Source Download Guard ---
+
+@app.post("/api/device/inspect_download")
+def inspect_download_endpoint(req: DownloadInspectRequest):
+    """Intercepts file or APK download outside Play Store, evaluates risk and issues Warning vs Free to Download."""
+    try:
+        verdict = download_service_instance.inspect_download(
+            file_name=req.file_name,
+            source_url=req.source_url,
+            source_type=req.source_type or "OUTER_SOURCE",
+            file_size_bytes=req.file_size_bytes or 0,
+            permissions_requested=req.permissions_requested or [],
+            file_hash=req.file_hash
+        )
+        return {"status": "success", "verdict": verdict}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Download inspection failed: {exc}")
+
+
+@app.get("/api/device/download_history")
+def get_download_history_endpoint(limit: int = 50):
+    """Returns log of all inspected outer-source downloads and sideload attempts."""
+    try:
+        history = download_service_instance.get_history(limit=limit)
+        return {"status": "success", "count": len(history), "history": history}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Download history fetch failed: {exc}")
+
+
+@app.delete("/api/device/download_history")
+def clear_download_history_endpoint():
+    """Clears download inspection log."""
+    try:
+        return download_service_instance.clear_history()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Clear download history failed: {exc}")
+
+
+# --- 4. Device Message Security Scanner ---
+
+@app.post("/api/device/sync_messages")
+def sync_messages_endpoint(req: DeviceMessagesSyncRequest):
+    """Batch synchronizes messages from phone and evaluates each for security threats."""
+    try:
+        messages_dicts = [m.model_dump() for m in req.messages]
+        res = message_scanner_instance.sync_device_messages(
+            messages_data=messages_dicts,
+            user_name=req.user_name or "User",
+            device_id=req.device_id
+        )
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Device messages sync failed: {exc}")
+
+
+@app.post("/api/device/analyze_message")
+def analyze_single_message_endpoint(req: DeviceMessageItem):
+    """Analyzes a single phone SMS or notification message."""
+    try:
+        analysis = message_scanner_instance.analyze_single_message(
+            sender=req.sender,
+            body=req.body,
+            app=req.app or "SMS"
+        )
+        return {"status": "success", "analysis": analysis}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Message analysis failed: {exc}")
+
+
+@app.get("/api/device/messages")
+def get_device_messages_endpoint(status: Optional[str] = None, limit: int = 100, device_id: Optional[str] = None):
+    """Returns scanned device messages, optionally filtered by status ('SECURE', 'INSECURE', 'CAUTION') and device_id."""
+    try:
+        messages = message_scanner_instance.get_messages(status_filter=status, limit=limit, device_id=device_id)
+        return {"status": "success", "count": len(messages), "messages": messages}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Device messages fetch failed: {exc}")
+
+
+@app.get("/api/device/message_stats")
+def get_device_message_stats_endpoint(device_id: Optional[str] = None):
+    """Returns statistics of scanned messages (Total, Secure, Insecure, Device Protection Score)."""
+    try:
+        return {"status": "success", "stats": message_scanner_instance.get_stats(device_id=device_id)}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Message stats fetch failed: {exc}")
+
+
+@app.delete("/api/device/messages")
+def clear_device_messages_endpoint(device_id: Optional[str] = None):
+    """Clears scanned messages from local mobile database."""
+    try:
+        return message_scanner_instance.clear_messages(device_id=device_id)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Clear device messages failed: {exc}")
+
+
+@app.post("/api/device/check_email")
+def check_device_email_endpoint(req: DeviceEmailCheckRequest):
+    """Inspects an email intercepted from device notifications for phishing, spam, and financial risks."""
+    try:
+        combined_text = f"Subject: {req.subject}\nFrom: {req.sender}\n{req.preview}"
+        eval_res = trust_firewall_instance.evaluate_proposed_action(
+            action_name="incoming_email_inspection",
+            content=combined_text
+        )
+        laya_eval = laya_service_instance.evaluate_intent_and_risk(combined_text)
+        is_scam = laya_eval.get("signals", {}).get("is_scam", False) or eval_res.get("decision") == "BLOCK"
+        
+        risk_level = "RED" if is_scam else ("YELLOW" if eval_res.get("decision") == "CONFIRM" else "GREEN")
+        verdict = "Suspicious Email / Phishing Threat" if is_scam else "Verified Clean Email"
+        
+        email_record = {
+            "id": f"notif_{int(datetime.utcnow().timestamp())}",
+            "sender": req.sender,
+            "subject": req.subject or "(No Subject)",
+            "body": req.preview or "",
+            "timestamp": datetime.utcnow().isoformat(),
+            "risk_level": risk_level,
+            "category": "PHISHING" if is_scam else "INBOX",
+            "verdict": verdict,
+            "source": req.source or "Gmail Notification"
+        }
+        email_service_instance.live_emails_cache.insert(0, email_record)
+        
+        return {
+            "status": "success",
+            "risk_level": risk_level,
+            "verdict": verdict,
+            "reasons": eval_res.get("reasons", ["Inspected via Trust Firewall"]),
+            "email": email_record
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Email inspection failed: {exc}")
+
+
+
+@app.get("/api/device/link_stats")
+def get_device_link_stats_endpoint():
+    """Returns statistics of links checked (Total, Red, Yellow, Green)."""
+    try:
+        return {"status": "success", "stats": link_service_instance.get_stats()}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Link stats fetch failed: {exc}")
+
+
+@app.get("/api/device/download_stats")
+def get_device_download_stats_endpoint():
+    """Returns statistics of downloads inspected (Total, Blocked, Free to download)."""
+    try:
+        return {"status": "success", "stats": download_service_instance.get_stats()}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Download stats fetch failed: {exc}")
+
+
+@app.get("/api/device/dashboard_summary")
+def get_device_dashboard_summary():
+    """Consolidated live summary for home dashboard."""
+    try:
+        apk_file = PROJECT_ROOT / "frontend" / "download" / "VeristasOS_Mobile_Guard.apk"
+        if not apk_file.exists():
+            apk_file = PROJECT_ROOT / "android" / "build_out" / "VeristasOS_Mobile_Guard.apk"
+            
+        apk_size = apk_file.stat().st_size if apk_file.exists() else 0
+
+        msg_stats = message_scanner_instance.get_stats()
+        link_stats = link_service_instance.get_stats()
+        dl_stats = download_service_instance.get_stats()
+
+        recent_msgs = message_scanner_instance.get_messages(limit=6)
+        recent_links = link_service_instance.get_link_history(limit=6)
+        recent_downloads = download_service_instance.get_history(limit=6)
+
+        return {
+            "status": "success",
+            "apk": {
+                "name": "VeristasOS_Mobile_Guard.apk",
+                "download_url": "/download/VeristasOS_Mobile_Guard.apk",
+                "size_bytes": apk_size,
+                "size_formatted": f"{round(apk_size / 1024, 1)} KB" if apk_size else "25 KB",
+                "version": "1.0.0",
+                "signed": True,
+                "available": apk_file.exists()
+            },
+            "stats": {
+                "messages": msg_stats,
+                "links": link_stats,
+                "downloads": dl_stats,
+                "protection_score": msg_stats.get("protection_score", 87.0)
+            },
+            "recent_messages": recent_msgs,
+            "recent_links": recent_links,
+            "recent_downloads": recent_downloads,
+            "gmail_status": {
+                "is_connected": email_service_instance.is_connected,
+                "connected_email": email_service_instance.connected_email,
+                "last_sync": email_service_instance.last_sync_timestamp,
+                "cached_count": len(email_service_instance.live_emails_cache),
+            }
+        }
+    except Exception as exc:
+        logger.error("Failed to generate dashboard summary: %s", exc)
+        raise HTTPException(status_code=500, detail=f"Dashboard summary failed: {exc}")
