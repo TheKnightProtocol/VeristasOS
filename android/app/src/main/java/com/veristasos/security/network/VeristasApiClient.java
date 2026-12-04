@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 
 public class VeristasApiClient {
     private static final String TAG = "VeristasApiClient";
-    public static String baseUrl = "https://yes-clocks-scanning-not.trycloudflare.com";
+    public static String baseUrl = "https://low-versions-determine-proposed.trycloudflare.com";
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
 

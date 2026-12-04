@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/deepfake_screen.dart';
 import 'screens/device_messages_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/link_shield_screen.dart';
@@ -44,6 +45,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     final screens = [
       HomeScreen(onNavigateTab: _onTabTapped),
       const LinkShieldScreen(),
+      const DeepfakeScreen(),
       const DeviceMessagesScreen(),
       const SaathiChatScreen(),
       const PermissionsScreen(),
@@ -77,6 +79,10 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
             BottomNavigationBarItem(
               icon: Icon(Icons.link_rounded),
               label: 'Links',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.face_retouching_natural_rounded),
+              label: 'Deepfake',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.chat_bubble_outline_rounded),

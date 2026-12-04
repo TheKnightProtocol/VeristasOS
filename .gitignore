@@ -26,7 +26,6 @@ uploads/
 .idea/
 .tmp/
 scratch/
- Rishabh
 
 # Android build artifacts & local properties
 android/.gradle/
@@ -45,4 +44,3 @@ android/build_out/*.idsig
 apk-build/
 *.db
 *.sqlite
- main

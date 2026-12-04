@@ -15,7 +15,7 @@ from app.services.env_loader import load_project_env
 # Ensure .env is loaded before initializing components
 load_project_env()
 
-from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -314,14 +314,12 @@ def serve_style_css():
     raise HTTPException(status_code=404, detail="style.css not found")
 
 
- Rishabh
 @app.get("/manifest.json", include_in_schema=False)
 def serve_manifest_json():
     manifest_path = PROJECT_ROOT / "frontend" / "manifest.json"
     if manifest_path.exists():
         return FileResponse(manifest_path, media_type="application/manifest+json", headers=NO_CACHE_HEADERS)
     raise HTTPException(status_code=404, detail="manifest.json not found")
-
 
 
 @app.api_route("/download/VeristasOS_Mobile_Guard.apk", methods=["GET", "HEAD"], include_in_schema=False)
@@ -346,21 +344,6 @@ def download_mobile_apk():
             )
     raise HTTPException(status_code=404, detail="APK build not found")
 
-@app.get("/i18n.js", include_in_schema=False)
-def serve_i18n_js():
-    path = PROJECT_ROOT / "frontend" / "i18n.js"
-    if path.exists():
-        return FileResponse(path, media_type="application/javascript")
-    raise HTTPException(status_code=404, detail="i18n.js not found")
-
-
-@app.get("/manifest.json", include_in_schema=False)
-def serve_manifest():
-    path = PROJECT_ROOT / "frontend" / "manifest.json"
-    if path.exists():
-        return FileResponse(path, media_type="application/manifest+json")
-    raise HTTPException(status_code=404, detail="manifest.json not found")
-
 
 @app.get("/sw.js", include_in_schema=False)
 def serve_sw():
@@ -376,7 +359,6 @@ def serve_icon(filename: str):
     if icon_path.exists():
         return FileResponse(icon_path, media_type="image/png")
     raise HTTPException(status_code=404, detail="Icon not found")
- main
 
 
 
@@ -435,6 +417,11 @@ def api_info():
             "analyze": "/analyze",
             "api_analyze": "/api/analyze",
             "analyze_image": "/api/analyze-image",
+            "deepfake_status": "/api/deepfake/status",
+            "deepfake_analyze_image": "/api/deepfake/analyze-image",
+            "deepfake_analyze_video": "/api/deepfake/analyze-video",
+            "deepfake_demo_image": "/api/deepfake/demo/{sample_type}",
+            "deepfake_demo_video": "/api/deepfake/demo-video",
             "search": "/api/search",
             "evidence": "/api/evidence",
             "docs": "/docs",
@@ -475,6 +462,7 @@ def api_status():
         "deepfake_detection": {
             "available": deepfake_detector.is_enabled(),
             "model": deepfake_detector.default_model,
+            "neural_engine": deepfake_detector.get_status(),
         },
         "version": APP_VERSION,
     }
@@ -578,6 +566,7 @@ def ai_status():
         "system1_laya": laya_status,
         "gemini": gemini_status,
         "provider": gemini_status["status_label"] if gemini_status["configured"] else "llama.cpp",
+        "model": "Qwen2.5-3B-Instruct",
         "local_ai": {
             "available": ai_available,
             "provider": "llama.cpp",
@@ -606,9 +595,157 @@ def media_deepfake_status():
     return {
         "available": deepfake_detector.is_enabled(),
         "model": deepfake_detector.default_model,
-        "type": "lightweight-forensic-analysis",
-        "description": "Deepfake / Manipulation Risk screening. AI-assisted forensic estimate, not definitive proof.",
+        "type": "efficientnet-b0-gradcam-forensics",
+        "neural_status": deepfake_detector.get_status(),
+        "description": "DeepShield EfficientNet-B0 + Grad-CAM + Forensic screening. AI-assisted estimate, not definitive proof.",
     }
+
+
+ALLOWED_DEEPFAKE_VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+
+
+@app.get("/api/deepfake/status")
+def deepfake_status_endpoint():
+    """Return live readiness of the DeepShield EfficientNet-B0 + Grad-CAM engine."""
+    from app.services.deepfake_engine import get_deepfake_status
+    return {"status": "success", **get_deepfake_status()}
+
+
+@app.post("/api/deepfake/download-model")
+def deepfake_download_model_endpoint(force: bool = Query(False)):
+    """Download DeepShield EfficientNet-B0 weights into models/deepfake_best_model.pth."""
+    from app.services.deepfake_engine import download_model_weights, get_deepfake_status
+    result = download_model_weights(force=force)
+    if not result.get("downloaded"):
+        raise HTTPException(status_code=500, detail=result.get("error", "Model download failed"))
+    return {"status": "success", "download": result, "engine": get_deepfake_status()}
+
+
+@app.post("/api/deepfake/analyze-image")
+async def deepfake_analyze_image_endpoint(
+    file: UploadFile = File(...),
+    gradcam: bool = Query(True, description="Generate Grad-CAM facial heatmap overlay"),
+    alpha: float = Query(0.5, ge=0.05, le=0.95, description="Grad-CAM heatmap blend opacity"),
+    crop_face: bool = Query(False, description="Crop to largest detected face before inference"),
+    auto_download: bool = Query(False, description="Auto-download DeepShield weights if missing"),
+):
+    """Analyze an uploaded face image using DeepShield EfficientNet-B0, Grad-CAM, and 2D FFT."""
+    safe_filename = Path(file.filename or "image.png").name
+    ext = Path(safe_filename).suffix.lower()
+    if ext and ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported image format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_IMAGE_EXTENSIONS))}",
+        )
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty image file submitted.")
+    if len(contents) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image size exceeds 25MB limit.")
+
+    try:
+        from app.services.deepfake_engine import analyze_deepfake_image
+        result = analyze_deepfake_image(
+            file_bytes=contents,
+            filename=safe_filename,
+            gradcam=gradcam,
+            alpha=alpha,
+            crop_face=crop_face,
+            auto_download=auto_download,
+        )
+        return {"status": "success", **result}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Deepfake image analysis failed: {exc}")
+
+
+@app.post("/api/deepfake/demo/{sample_type}")
+def deepfake_demo_image_endpoint(
+    sample_type: str,
+    gradcam: bool = Query(True),
+    alpha: float = Query(0.5, ge=0.05, le=0.95),
+    auto_download: bool = Query(False),
+):
+    """Analyze a bundled DeepShield demo image ('real' or 'fake') for instant testing."""
+    key = sample_type.lower().strip()
+    if key not in ("real", "fake"):
+        raise HTTPException(status_code=400, detail="sample_type must be 'real' or 'fake'.")
+
+    from app.services.deepfake_engine import analyze_deepfake_image, get_demo_sample_path
+    sample_path = get_demo_sample_path(key)
+    if sample_path is None:
+        raise HTTPException(status_code=404, detail=f"Bundled demo image '{key}_demo.png' not found.")
+
+    result = analyze_deepfake_image(
+        file_bytes=sample_path.read_bytes(),
+        filename=sample_path.name,
+        gradcam=gradcam,
+        alpha=alpha,
+        auto_download=auto_download,
+    )
+    return {"status": "success", "demo_sample": key, **result}
+
+
+@app.post("/api/deepfake/analyze-video")
+async def deepfake_analyze_video_endpoint(
+    file: UploadFile = File(...),
+    num_frames: int = Query(16, ge=1, le=64, description="Number of frames to sample evenly"),
+    gradcam: bool = Query(True, description="Generate Grad-CAM overlays on suspicious frames"),
+    alpha: float = Query(0.5, ge=0.05, le=0.95),
+    auto_download: bool = Query(False),
+):
+    """Analyze an uploaded video across N sampled frames for deepfake manipulation."""
+    safe_filename = Path(file.filename or "clip.mp4").name
+    ext = Path(safe_filename).suffix.lower()
+    if ext and ext not in ALLOWED_DEEPFAKE_VIDEO_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=f"Unsupported video format '{ext}'. Allowed: {', '.join(sorted(ALLOWED_DEEPFAKE_VIDEO_EXTENSIONS))}",
+        )
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=400, detail="Empty video file submitted.")
+    if len(contents) > 100 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Video size exceeds 100MB limit.")
+
+    try:
+        from app.services.deepfake_engine import analyze_deepfake_video
+        result = analyze_deepfake_video(
+            video_bytes=contents,
+            filename=safe_filename,
+            num_frames=num_frames,
+            gradcam=gradcam,
+            alpha=alpha,
+            auto_download=auto_download,
+        )
+        return {"status": "success", **result}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Deepfake video analysis failed: {exc}")
+
+
+@app.post("/api/deepfake/demo-video")
+def deepfake_demo_video_endpoint(
+    num_frames: int = Query(8, ge=1, le=32),
+    gradcam: bool = Query(True),
+    alpha: float = Query(0.5, ge=0.05, le=0.95),
+    auto_download: bool = Query(False),
+):
+    """Build and analyze a bundled 8-frame demo video clip for instant testing."""
+    try:
+        from app.services.deepfake_engine import analyze_deepfake_video, build_demo_video_bytes
+        video_bytes = build_demo_video_bytes()
+        result = analyze_deepfake_video(
+            video_bytes=video_bytes,
+            filename="deepshield_demo_clip.avi",
+            num_frames=num_frames,
+            gradcam=gradcam,
+            alpha=alpha,
+            auto_download=auto_download,
+        )
+        return {"status": "success", "demo_video": True, **result}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Demo video analysis failed: {exc}")
 
 
 @app.get("/api/evidence")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -45,16 +46,28 @@ class LayaService:
         self._initialize_model()
 
     def _initialize_model(self) -> None:
-        """Attempt to load Laya model checkpoint if PyTorch is available."""
+        """Attempt to load Laya model checkpoint without blocking server/test startup."""
         if not self.enabled:
             return
 
+        if os.getenv("LAYA_SYNC_LOAD", "false").lower() in ("true", "1", "yes"):
+            self._load_model_sync()
+            return
+
+        if os.getenv("PYTEST_CURRENT_TEST") or os.getenv("LAYA_SKIP_DOWNLOAD", "false").lower() in ("true", "1", "yes"):
+            self.is_loaded = False
+            self.load_error = "Deferred in test/offline mode (using fast heuristic System 1)."
+            return
+
+        t = threading.Thread(target=self._load_model_sync, daemon=True)
+        t.start()
+
+    def _load_model_sync(self) -> None:
         try:
             import laya  # type: ignore
 
             t0 = time.time()
             logger.info("Initializing Laya System 1 Decision Engine...")
-            # Load cached checkpoint
             self.model = laya.load("convaiinnovations/laya", subfolder="typed-decisions")
             self.device = getattr(self.model, "device", "cpu")
             self.is_loaded = True
