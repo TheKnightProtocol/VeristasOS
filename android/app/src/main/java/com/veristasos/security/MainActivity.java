@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     private static final int PERMISSION_REQ_CODE = 201;
     private static final String PREF_NAME = "VeristasOS_Prefs";
     private static final String KEY_SERVER_URL = "server_url";
-    public static final String DEFAULT_SERVER_URL = "https://yes-clocks-scanning-not.trycloudflare.com";
+    public static final String DEFAULT_SERVER_URL = "https://low-versions-determine-proposed.trycloudflare.com";
 
     private WebView webView;
     private ProgressBar progressBar;
